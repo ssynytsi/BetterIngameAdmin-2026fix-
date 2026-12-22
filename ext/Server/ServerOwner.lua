@@ -7,8 +7,30 @@ local m_GeneralSettings = require('GeneralSettings')
 function ServerOwner:__init()
 	self.m_Owner = nil
 	self.m_LoggedOwner = false
-
 	self:RegisterCommands()
+	-- read the owner from mod.db as soon as BIA loads  cc:hot-reload-rights
+	Events:Subscribe('Extension:Loaded', self, function()
+		self:LoadOwner()
+	end)
+end
+
+-- read the stored owner (never writes)
+function ServerOwner:LoadOwner()
+	if not SQL:Open() then
+		return self.m_Owner
+	end
+
+	SQL:Query('CREATE TABLE IF NOT EXISTS server_owner (id INTEGER PRIMARY KEY AUTOINCREMENT, text_value TEXT)')
+	local s_Results = SQL:Query('SELECT * FROM server_owner')
+
+	if s_Results then
+		for _, l_Row in pairs(s_Results) do
+			self.m_Owner = l_Row["text_value"]
+		end
+	end
+
+	SQL:Close()
+	return self.m_Owner
 end
 
 function ServerOwner:RegisterCommands()
@@ -65,6 +87,22 @@ function ServerOwner:IsOwner(p_PlayerName)
 end
 
 function ServerOwner:OnAuthenticated(p_Player)
+	if self.m_Owner == nil then
+		self:LoadOwner()
+	end
+
+	-- only a real player can become owner (the hot-reload re-auth in
+	-- __init__.lua walks over bots too)
+	if self.m_Owner == nil then
+		local s_Ok, s_Real = pcall(function()
+			return require('BiaManager'):IsRealPlayer(p_Player)
+		end)
+
+		if s_Ok and s_Real == false then
+			return
+		end
+	end
+
 	if self.m_Owner == nil then
 		self.m_Owner = p_Player.name
 		if not SQL:Open() then

@@ -24,7 +24,7 @@ function Assist:OnAuthenticated(p_Player)
 end
 
 function Assist:OnAssistEnemyTeam(p_Player)
-	--print("ASSIST - Player " .. player.name .. " want to assist the enemy team.")
+	print("ASSIST - Player " .. player.name .. " want to assist the enemy team.")
 	if m_ModSettings:GetEnableAssistFunction() then
 		self:AssistTarget(p_Player, 0)
 	else

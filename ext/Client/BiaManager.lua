@@ -1,8 +1,10 @@
 ---@class BiaManager
--- Client bridge for BetterIngameAdmin v3:
+-- Client bridge for BetterIngameAdmin:
 --   WebUI -> NetEvents, NetEvents -> WebUI, F8/F9 for map votes,
 --   keyboard ownership for text fields, UI prefs saved on this PC.
 BiaManager = class 'BiaManager'
+
+local m_BiaLog = require('BiaLog')
 
 -- Read by Scoreboard.lua so Tab doesn't close the menu while typing.
 BIA_TYPING = false
@@ -19,7 +21,6 @@ local FORWARD = {
 	['WebUI:GetAdminList'] = 'GetAdminList',
 	['WebUI:AddAdmin'] = 'AddAdmin',
 	['WebUI:RemoveAdmin'] = 'RemoveAdmin',
-	['WebUI:ForceNextFromQueue'] = 'ForceNextFromQueue',
 	['WebUI:AnnounceQueue'] = 'AnnounceQueue',
 	['WebUI:StartMapVote'] = 'StartMapVote',
 	['WebUI:MapVoteYes'] = 'MapVoteYes',
@@ -34,16 +35,34 @@ local FORWARD = {
 	['WebUI:BiaSaveFav'] = 'BiaSaveFav',
 	['WebUI:BiaDeleteFav'] = 'BiaDeleteFav',
 	['WebUI:BiaApplyFav'] = 'BiaApplyFav',
+	['WebUI:BiaGetRoundEnd'] = 'BiaGetRoundEnd',
+	['WebUI:BiaSetRoundEnd'] = 'BiaSetRoundEnd',
 	['WebUI:BiaClearAdminLog'] = 'BiaClearAdminLog',
+	['WebUI:BiaClearLogCat'] = 'BiaClearLogCat',
+	['WebUI:BiaSetLogCat'] = 'BiaSetLogCat',
 	['WebUI:BiaGetEnemyKits'] = 'BiaGetEnemyKits',
 	['WebUI:BiaSetEnemyKits'] = 'BiaSetEnemyKits',
 	['WebUI:BiaGetRotationStats'] = 'BiaGetRotationStats',
 	['WebUI:BiaGetEorProfiles'] = 'BiaGetEorProfiles',
 	['WebUI:BiaSetEorProfile'] = 'BiaSetEorProfile',
 	['WebUI:BiaSetMapChangeMode'] = 'BiaSetMapChangeMode',
+	['WebUI:BiaSetInstaOpen'] = 'BiaSetInstaOpen',
 	['WebUI:BiaResetRotationStats'] = 'BiaResetRotationStats',
-	['WebUI:BiaGetRoundEnd'] = 'BiaGetRoundEnd',
-	['WebUI:BiaSetRoundEnd'] = 'BiaSetRoundEnd'
+	['WebUI:BiaGetTicketSettings'] = 'BiaGetTicketSettings',
+	['WebUI:BiaSetTicketsEnabled'] = 'BiaSetTicketsEnabled',
+	['WebUI:BiaSetTicketPercent'] = 'BiaSetTicketPercent',
+	['WebUI:BiaGetKillSettings'] = 'BiaGetKillSettings',
+	['WebUI:BiaSetKillsEnabled'] = 'BiaSetKillsEnabled',
+	['WebUI:BiaSetKillValue'] = 'BiaSetKillValue',
+	['WebUI:BiaResetKillSettings'] = 'BiaResetKillSettings',
+	['WebUI:BiaGetBotList'] = 'BiaGetBotList',
+	['WebUI:BiaGetWelcomeSettings'] = 'BiaGetWelcomeSettings',
+	['WebUI:BiaSetWelcomeEnabled'] = 'BiaSetWelcomeEnabled',
+	['WebUI:BiaSetWelcomeValue'] = 'BiaSetWelcomeValue',
+	['WebUI:BiaGetRoundSettings'] = 'BiaGetRoundSettings',
+	['WebUI:BiaSetRoundEnabled'] = 'BiaSetRoundEnabled',
+	['WebUI:BiaSetVoteShare'] = 'BiaSetVoteShare',
+	['WebUI:BiaUiReady'] = 'BiaClientReady'
 }
 
 -- server NetEvent -> JS function called with the JSON-encoded payload
@@ -57,10 +76,21 @@ local TO_JS = {
 	['BiaFavs'] = 'biaSetFavs',
 	['BiaBigYell'] = 'biaBigYell',
 	['BiaChatOverlay'] = 'biaChatOverlay',
+	['BiaRoundEnd'] = 'biaSetRoundEnd',
 	['BiaKitPolicy'] = 'biaSetKitPolicy',
 	['BiaRotationStats'] = 'biaSetRotationStats',
+	['BiaTicketSettings'] = 'biaSetTicketSettings',
+	['BiaKillSettings'] = 'biaSetKillSettings',
+	['BiaKillFeed'] = 'biaKillFeed',
+	['BiaBotList'] = 'biaSetBotList',
+	['BiaWelcomeFeed'] = 'biaWelcomeFeed',
+	['BiaWelcomeSettings'] = 'biaSetWelcomeSettings',
+	['BiaRoundSettings'] = 'biaSetRoundSettings',
+	['BiaRoundSummary'] = 'biaRoundSummary',
+	['BiaInstaPolicy'] = 'biaSetInstaPolicy',
 	['BiaEorProfiles'] = 'biaSetEorProfiles',
-	['BiaRoundEnd'] = 'biaSetRoundEnd'
+	['BiaVoteShare'] = 'biaSetVoteShare',
+	['BiaLogCats'] = 'biaSetLogCats'
 }
 
 local function CallJS(p_Function, p_Payload)
@@ -71,6 +101,11 @@ local function CallJS(p_Function, p_Payload)
 	end
 
 	WebUI:ExecuteJS(p_Function .. '(' .. s_Json .. ')')
+end
+
+-- logs from the front-end biaLog(): forwarded to the client BiaLog (printed with a [BIA] prefix)
+function BiaManager:OnWebLog(p_Payload)
+	m_BiaLog:FromWebUI(p_Payload)
 end
 
 function BiaManager:__init()
@@ -100,6 +135,7 @@ function BiaManager:__init()
 	NetEvents:Subscribe('MapVoteStart', self, self.OnMapVoteStart)
 	NetEvents:Subscribe('MapVoteEnd', self, self.OnMapVoteEnd)
 
+	Events:Subscribe('WebUI:BiaLog', self, self.OnWebLog)
 	Events:Subscribe('WebUI:BiaKeyboard', self, self.OnWebKeyboard)
 	Events:Subscribe('WebUI:BiaGetUiPrefs', self, self.OnWebGetUiPrefs)
 	Events:Subscribe('WebUI:BiaSaveUiPrefs', self, self.OnWebSaveUiPrefs)

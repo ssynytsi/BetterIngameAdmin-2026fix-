@@ -1,6 +1,28 @@
 ---@class BetterIngameAdmin
 BetterIngameAdmin = class 'BetterIngameAdmin'
 
+-- Logs. BiaLog is loaded first and keeps the real print.
+--   Levels 1-5 = the fork's BiaLog, unchanged: 1 error | 2 warn | 3 info
+--   ([VERIFY] lines) | 4 debug | 5 trace.  0 = off (default).
+--   Level 6 = ALL: the fork's lines (1-5) PLUS the classic BIA / original-mod
+--   print() logs ("BIA - QUEUE - ...", "ADMIN - ..."), minus menu=open/closed.
+-- print() below goes to BiaLog:FromPrint, which only prints at level 6.
+-- Change it at runtime from the server console / Procon: bia.loglevel 3
+-- (stored in mod.db). Lua runtime errors are printed by VU itself, always.
+local m_BiaLog = require('BiaLog')
+
+-- Switch in script: set a number (0-6) to force the level at every server
+-- start, ignoring mod.db; nil = use mod.db / bia.loglevel.
+local BIA_LOG_LEVEL_AT_START = nil
+
+if BIA_LOG_LEVEL_AT_START ~= nil then
+	m_BiaLog:ForceLevel(BIA_LOG_LEVEL_AT_START)
+end
+
+print = function(...)
+	m_BiaLog:FromPrint(...)
+end
+
 require('Admin')
 ---@type Assist
 local m_Assist = require('Assist')
@@ -20,6 +42,10 @@ require('Squad')
 ---@type Voting
 local m_Voting = require('Voting')
 require('BiaManager')
+require('BiaTickets')
+require('BiaKills')
+require('BiaWelcome')
+require('BiaRound')
 
 function BetterIngameAdmin:__init()
 	Events:Subscribe('Extension:Loaded', self, self.OnExtensionLoaded)
@@ -42,7 +68,9 @@ function BetterIngameAdmin:RegisterEvents()
 end
 
 function BetterIngameAdmin:OnEngineInit()
-	self.m_IsLatestVersion = require 'updateCheck'
+	-- GitHub version check  cc:update-check
+	local s_Ok, s_Result = pcall(require, 'updateCheck')
+	self.m_IsLatestVersion = s_Ok and s_Result or nil
 end
 
 function BetterIngameAdmin:OnEngineUpdate(p_DeltaTime, p_SimulationDeltaTime)

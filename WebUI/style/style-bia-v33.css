@@ -1,0 +1,1003 @@
+/* ==========================================================================
+   style-bia-v33.css - 0.3.3 port: kit toggle, Round/Rotation view, grouped
+   admin log, EOR timing rows.
+   Loaded AFTER style-bia.css, so it only adds selectors, never overrides.
+   ========================================================================== */
+
+
+
+/* enemy-kit toggle, sits just above the right table */
+#biaKitToggle {
+  display: none;
+  flex-direction: row;
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: auto;
+  height: 22px;
+  margin: 0px;
+  white-space: nowrap;
+  padding: 0 8px;
+  z-index: 15;
+  align-items: center;
+  font-size: 13px;
+  color: #ffffff;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+
+#biaKitToggle span {
+  display: flex;
+  margin-left: 6px;
+}
+
+
+
+/* admin log tools */
+.biaLogTools {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 10px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+
+.biaLogTools .biaListBtn {
+  flex-shrink: 0;
+}
+
+
+.biaListBtn.biaDanger {
+  background: #a32020;
+  color: #ffffff;
+}
+
+
+.biaLogNote {
+  display: flex;
+  margin-left: 12px;
+  font-size: 11px;
+  color: #9ab;
+  white-space: normal;
+}
+
+
+
+#biaKitToggle .mapQueueToggleBox {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+
+
+
+/* ==========================================================================
+   v3.7
+   ========================================================================== */
+/* Round / Rotation switch (top-left above the tables, everyone) */
+#biaViewToggle {
+  display: none;
+  flex-direction: row;
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  height: 22px;
+  z-index: 15;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+
+.biaSeg {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+
+.biaSeg.active {
+  background: #73c3ff;
+  color: #000000;
+}
+
+
+
+/* rotation totals panel (takes the tables' place) */
+#biaRotPanel {
+  display: none;
+  flex-direction: column;
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 1074px;
+  height: 400px;
+  z-index: 5;
+  background: rgba(4, 8, 12, 0.88);
+}
+
+
+#biaRotHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 10px;
+  color: #ffffff;
+  background: linear-gradient(#73c3ff, #7ac6ffad);
+}
+
+
+.biaRotTitle {
+  display: flex;
+  font-size: 17px;
+  margin-right: auto;
+}
+
+
+#biaRotCols,
+.biaRotRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: 28px;
+}
+
+
+#biaRotCols {
+  color: #b9c4cc;
+  font-size: 14px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+
+#biaRotBody {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+
+.biaRotRow {
+  color: #ffffff;
+  font-size: 16px;
+  background: linear-gradient(rgba(2, 3, 4, 0.68), rgba(35, 46, 53, 0.65));
+  margin-bottom: 1px;
+}
+
+
+.biaRotRow.biaRotMe {
+  background: linear-gradient(rgba(255, 156, 55, 0.95), rgba(181, 109, 35, 0.95));
+  color: #000000;
+}
+
+
+.biaRotRow.biaRotOffline {
+  color: #8a96a0;
+}
+
+
+.biaRc {
+  display: flex;
+  justify-content: flex-end;
+  width: 90px;
+  flex-shrink: 0;
+  padding-right: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+
+.biaRcPos {
+  width: 46px;
+  justify-content: flex-start;
+  padding-left: 10px;
+}
+
+
+.biaRcName {
+  width: 420px;
+  justify-content: flex-start;
+}
+
+
+.biaRcScore {
+  width: 120px;
+}
+
+
+
+
+/* ==========================================================================
+   v3.8
+   ========================================================================== */
+/* end-of-round profile rows (Instavote / Regular load) */
+.biaEorRow .biaEorName {
+  width: 96px;
+  flex-shrink: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+
+.biaEorLbl {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  margin: 0 3px 0 8px;
+  font-size: 12px;
+  color: #b9c4cc;
+  white-space: nowrap;
+}
+
+
+.biaEorVal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 22px;
+  margin: 0 2px;
+  font-size: 12px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+
+/* rotation view: alternate row shade (cool grey vs a hint of steel blue) */
+.biaRotRow.biaRotAlt {
+  background: linear-gradient(rgba(34, 52, 66, 0.78), rgba(48, 70, 86, 0.74));
+}
+
+
+.biaRotRow.biaRotMe.biaRotAlt {
+  background: linear-gradient(rgba(255, 156, 55, 0.95), rgba(181, 109, 35, 0.95));
+}
+
+
+
+/* map change method switch */
+.biaToolRow .biaSeg {
+  height: 22px;
+  margin-right: 4px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+
+.biaToolRow .biaSeg.active {
+  background: #73c3ff;
+  color: #000000;
+}
+
+
+
+/* admin log */
+.biaLogRow.biaLogDanger {
+  background: linear-gradient(rgba(255, 214, 40, 0.92), rgba(214, 170, 10, 0.92));
+  color: #000000;
+}
+
+
+.biaLogDanger .biaLogTime {
+  color: #3a3000;
+}
+
+
+.biaLogGroup {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  margin-bottom: 1px;
+  color: #dfe8ee;
+  cursor: pointer;
+  background: rgba(70, 90, 105, 0.55);
+}
+
+
+.biaLogCaret {
+  display: flex;
+  width: 0px;
+  height: 0px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  border-style: solid;
+  border-width: 5px 0px 5px 8px;
+  border-color: transparent transparent transparent #ffffff;
+}
+
+
+.biaLogGroup.open .biaLogCaret {
+  border-width: 8px 5px 0px 5px;
+  border-color: #ffffff transparent transparent transparent;
+}
+
+
+.biaLogGroupName {
+  display: flex;
+  width: 330px;
+  font-size: 14px;
+}
+
+
+.biaLogGroupCount {
+  display: flex;
+  justify-content: center;
+  min-width: 26px;
+  padding: 0 6px;
+  margin-right: 12px;
+  font-size: 12px;
+  color: #000000;
+  background: #b9c4cc;
+}
+
+
+.biaLogGroupLast {
+  display: flex;
+  margin-left: auto;
+  font-size: 12px;
+  color: #9ab;
+}
+
+
+.biaLogGroupBody {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding-left: 18px;
+  margin-bottom: 4px;
+}
+
+
+.biaLogRow.biaLogSub {
+  height: 24px;
+  opacity: 0.9;
+}
+
+/* ---- 0.3.3 parity: hover feedback for new controls + squad-mode team/tickets ---- */
+#biaKitToggle:hover,
+.biaSeg:hover,
+.biaLogGroup:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* squad mode: squad names ("Alpha1") are much longer than "US"/"RU", so the
+   name cell grows and the ticket cell shrinks by the same amount (536 total) */
+#tables.biaSquadMode #team1,
+#tables.biaSquadMode #team2,
+#tables.biaSquadMode #team3,
+#tables.biaSquadMode #team4 {
+  width: 160px;
+  flex-basis: 160px;
+}
+#tables.biaSquadMode #tickets1,
+#tables.biaSquadMode #tickets2,
+#tables.biaSquadMode #tickets3,
+#tables.biaSquadMode #tickets4 {
+  width: 136px;
+  flex-basis: 136px;
+}
+
+/* Rotation panel: opaque (nothing from the page behind may show through) and
+   above the scoreboard tables it covers. */
+#biaRotPanel {
+  z-index: 25;
+  background: #0b1620;
+}
+
+/* v3.3 polish: rotation panel scroll buttons (font independent triangles) */
+.biaRotScrollBtn {
+display: flex;
+align-items: center;
+justify-content: center;
+width: 26px;
+min-width: 26px;
+height: 22px;
+margin-left: 6px;
+background: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.12));
+cursor: pointer;
+}
+
+.biaRotScrollBtn:hover {
+background: linear-gradient(#ffffff, #909090d1);
+}
+
+.biaRotArrowUp {
+width: 0px;
+height: 0px;
+border-style: solid;
+border-width: 0px 6px 8px 6px;
+border-color: transparent transparent #ffffff transparent;
+}
+
+.biaRotArrowDown {
+width: 0px;
+height: 0px;
+border-style: solid;
+border-width: 8px 6px 0px 6px;
+border-color: #ffffff transparent transparent transparent;
+}
+
+/* v3.3 polish: hovering a view segment must highlight it, never wash it out */
+.biaSeg:hover,
+#biaViewToggle .biaSeg:hover {
+background: #8fd0ff;
+color: #000000;
+}
+
+.biaSeg.active,
+#biaViewToggle .biaSeg.active,
+.biaSeg.active:hover,
+#biaViewToggle .biaSeg.active:hover {
+background: #73c3ff;
+color: #000000;
+}
+
+/* v3.3 polish: rotation list paging indicator */
+.biaRotPage {
+margin-left: 8px;
+margin-right: 2px;
+font-size: 12px;
+color: #ffffff;
+white-space: nowrap;
+}
+
+#biaPopupBack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  opacity: 0.8;
+}
+#biaPopupBack:hover {
+  opacity: 1;
+}
+#biaPopupBack:before {
+  content: " ";
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid #333;
+}
+
+#biaListBack {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+#biaListBack:before {
+  content: " ";
+  position: absolute;
+  left: 2px;
+  top: 3px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid #000;
+}
+#biaListBack:hover {
+  opacity: 0.7;
+}
+
+/* Region Ticket values page */
+#biaPluginSettings {
+  display: none;
+  flex-direction: column;
+  width: 100%;
+  padding-top: 8px;
+}
+#biaTicketSettings {
+  display: none;
+  flex-direction: column;
+  width: 100%;
+}
+.biaTicketHead {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.biaTicketTitle {
+  height: 30px;
+  line-height: 30px;
+  padding-left: 12px;
+  background: linear-gradient(#296fa4, #4b7da2ad);
+  color: #fff;
+  font-size: 18px;
+  text-transform: uppercase;
+  text-align: left;
+}
+.biaTicketWarn {
+  margin-top: 7px;
+  padding-left: 12px;
+  font-size: 13px;
+  color: #ff9c37;
+  text-align: left;
+}
+/* rows: same gradient/height/arrows as the settings pages */
+.biaTicketRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 28px;
+  line-height: 28px;
+  margin-bottom: 2px;
+  background: linear-gradient(#263239d1, #27343c);
+  color: #fff;
+  text-transform: uppercase;
+}
+.biaTicketRow:hover {
+  background: linear-gradient(#364d5cd1, #30424d);
+}
+.biaTicketName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.biaTicketName > p {
+  margin: 0;
+  padding-left: 15px;
+}
+.biaTicketRight {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  width: 236px;
+  padding-right: 15px;
+  flex-shrink: 0;
+}
+.biaTicketRight > p {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  margin: 0;
+}
+.biaTicketRow .arrow {
+  margin-top: 0;
+  align-self: center;
+  flex-shrink: 0;
+}
+.biaTicketVal {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 175px;
+  flex-shrink: 0;
+}
+.biaTicketInput {
+  width: 54px;
+  height: 20px;
+  margin: 0 4px;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.35);
+  border: none;
+  color: #fff;
+  font-family: bffont;
+  font-size: 15px;
+  text-align: center;
+}
+.biaTicketPct {
+  color: #fff;
+}
+.biaTicketMasterRow {
+  margin-top: 10px;
+}
+.biaTicketMasterRow .biaCheck {
+  margin-bottom: 0;
+}
+.biaTicketMasterRow .biaCheckLabel {
+  width: 50px;
+  line-height: 15px;
+}
+.biaTicketInfo {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 20px;
+  margin: 6px 0 8px 0;
+}
+.biaTicketNote {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  padding-left: 2px;
+  font-size: 12px;
+  color: #9fb1c1;
+  text-align: left;
+}
+#biaTicketStatus {
+  font-size: 12px;
+  color: #8ec7ff;
+  text-align: right;
+  white-space: nowrap;
+}
+#biaTicketRows {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.biaTicketButtons {
+  display: flex;
+  flex-direction: row;
+  align-self: flex-start;
+  margin-top: 12px;
+}
+#biaTicketToast {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  width: 520px;
+  margin-left: -260px;
+  padding: 10px 0;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(4, 8, 12, 0.92);
+  border: 1px solid #73c3ff;
+  color: #fff;
+  font-size: 15px;
+  z-index: 200;
+}
+
+/* plugin page tabs: [Ticket Values] [Kill announcements] */
+#biaPluginTabs {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 30px;
+  margin-bottom: 8px;
+}
+#biaPluginTabs div {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 50%;
+  background: linear-gradient(#263239d1, #27343c);
+  color: #fff;
+  text-transform: uppercase;
+  font-size: 16px;
+  text-shadow: 0px 0px 10px #6ed7ff;
+  cursor: pointer;
+}
+#biaPluginTabs p {
+  margin: 0;
+}
+#biaPluginTabs div.active {
+  background: linear-gradient(#ffffff, #909090d1);
+  color: #000;
+  text-shadow: none;
+}
+#biaKillSettings {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+/* kill feed: HUD lines, one per announcement, drawn in this player's language */
+#biaKillFeed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 10001;
+  pointer-events: none;
+}
+#biaKillFeed .biaSayLine {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+#biaWelcomeSettings {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+/* welcome / leave / announcement lines: HUD, never the game chat */
+#biaWelcomeFeed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 10001;
+  pointer-events: none;
+}
+/* feature tips are long: wrap inside the feed width instead of running off screen */
+#biaWelcomeFeed .biaSayLine {
+  white-space: normal;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+
+/* merged broadcast page: kill / welcome / round sections share one page */
+#biaBroadcastSettings {
+  display: none;
+  flex-direction: column;
+  width: 100%;
+}
+.biaSectionTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 26px;
+  margin-top: 8px;
+  padding-left: 12px;
+  background: linear-gradient(#296fa4, #4b7da2ad);
+  color: #fff;
+  font-size: 16px;
+  text-transform: uppercase;
+}
+.biaSectionTitle p {
+  margin: 0;
+}
+#biaRoundSettings {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+#biaRoundFeed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 10001;
+  pointer-events: none;
+}
+
+#biaBigSettings {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+
+/* ==========================================================================
+   v4.0 text size: settings text matches the map names in "Select next map"
+   (16px, the inherited body size). Badges, arrow buttons and the zoom bar
+   keep their compact sizes on purpose.
+   ========================================================================== */
+.biaToolLabel,
+#biaRoundEndVal,
+.biaEorVal,
+.biaEorRow .biaEorName,
+.biaToolRow .mapQueueBtn.wide,
+.biaToolRow .biaSeg,
+#biaFavRow .mapQueueBtn.wide,
+.biaFavItem,
+#biaFavName,
+#biaSayInput,
+.biaLogText,
+.biaLogGroupName,
+.biaListMeta,
+.biaTicketWarn,
+.biaTicketInput,
+.biaTicketNote,
+#biaTicketStatus,
+#biaKitToggle,
+.mapQueueToggle,
+#mapQueueEmpty,
+.mapRotationFieldElementGameMode,
+.biaRotPage,
+.biaLogGroupLast,
+.biaLogTime {
+  font-size: 16px;
+}
+
+.biaEorLbl,
+.biaLogNote,
+.biaLangSubTitle,
+.biaLangLabel,
+.mapQueueRow .mapQueueMode,
+.mapQueueMode {
+  font-size: 14px;
+}
+
+/* the bigger text must still fit the 512px admin tools column in every
+   language (checked EN/RU/UK/ZH/JA): narrow value boxes, tight label gaps,
+   the profile name column ellipsizes (its tooltip has the full text) */
+.biaEorVal {
+  width: 30px;
+}
+
+#biaRoundEndVal {
+  width: 52px;
+}
+
+.biaEorRow .biaEorName {
+  width: 96px;
+  text-overflow: ellipsis;
+}
+
+.biaEorLbl {
+  margin: 0 2px 0 3px;
+}
+
+#mapQueueEmpty {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+
+.biaQueueEmptyNote {
+  display: flex;
+  color: #ffb000;
+}
+
+/* map vote turnout bar: turns green once enough players voted */
+#biaVoteBar.biaQuorumMet #biaVoteBarFill {
+  background: #5fd35f;
+}
+
+/* map vote turnout control, right side of the "Select Next Map" header */
+.mapRotationLeft .mapRotationHeader {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+#biaVoteShareCtl {
+  display: none; /* biaEnforceTabs shows .biaAdminOnly for map admins */
+  flex-direction: row;
+  align-items: center;
+  margin-left: auto;
+  margin-right: 6px;
+  height: 30px;
+  font-size: 16px;
+  text-transform: none;
+}
+
+#biaVoteShareCtl .biaVsLbl {
+  display: flex;
+  margin-right: 6px;
+}
+
+#biaVoteShareCtl .mapQueueBtn {
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  color: #ffffff;
+  background: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.12));
+}
+
+#biaVoteShareVal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 22px;
+  margin: 0 3px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* map change method + the Instavote timings it uses, boxed together */
+#biaMapChangeBox {
+  display: flex;
+  flex-direction: column;
+  margin: 2px -2px 4px -2px; /* the 2px border sits outside the 512px rows */
+  padding-top: 2px;
+  border: 2px solid rgba(64, 170, 255, 0.55);
+  background: rgba(64, 170, 255, 0.06);
+}
+
+#biaMapChangeBox .biaToolRow:last-child {
+  margin-bottom: 0;
+}
+
+/* Select Next Map header: title left, vote turnout pushed to the right edge */
+.mapRotationLeft .mapRotationHeader p {
+  flex-grow: 1;
+}
+
+/* Next Map header: title left, Restart + Next Round at the right edge */
+#biaNextMapHeader {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+#biaNextMapHeader p {
+  flex-grow: 1;
+}
+
+#biaRotBtns {
+  display: none; /* shown for map admins by biaEnforceTabs (.biaAdminOnly) */
+  flex-direction: row;
+  align-items: center;
+  margin-right: 4px;
+}
+
+.biaHdrBtn {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  margin-left: 6px;
+  font-size: 16px;
+  color: #ffffff;
+  text-transform: uppercase;
+  background: linear-gradient(#263239d1, #27343c);
+  border: 1px solid rgba(115, 195, 255, 0.6);
+  cursor: pointer;
+}
+
+.biaHdrBtn:hover {
+  background: linear-gradient(#ffffff, #909090d1);
+  color: #000000;
+}
+
+/* admin log: Clear + On/Off on a category row (map rotation & votes, chat, settings) */
+.biaLogCatCtl {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-left: 10px;
+}
+
+.biaLogCatBtn {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  margin-left: 3px;
+  font-size: 12px;
+  color: #dfe8ee;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(115, 195, 255, 0.35);
+}
+
+.biaLogCatBtn.active {
+  color: #000000;
+  background: #73c3ff;
+}
+
+.biaLogCatBtn.biaDanger {
+  color: #ffffff;
+  background: #b3261e;
+}
+
+.biaLogCatBtn:hover {
+  border-color: #ffffff;
+}
+
+/* deploy screen hint, top-center (biaDeployHint) */
+#biaDeployHint {
+  display: none;
+  position: absolute;
+  flex-direction: row;
+  justify-content: center;
+  z-index: 10060;
+  pointer-events: none;
+}
+
+#biaDeployHint span {
+  display: flex;
+  padding: 0.15em 0.6em;
+  background-color: #000000;
+  color: #ffffff;
+  white-space: nowrap;
+}

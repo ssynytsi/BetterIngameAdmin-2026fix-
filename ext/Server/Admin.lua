@@ -328,9 +328,8 @@ function Admin:OnRunNextRound(p_Player)
 		return
 	end
 
-	-- real end of round (Regular EOR profile) instead of aborting the round,
-	-- so scores reset; see BiaManager:EndRoundWith
-	require('BiaManager'):EndRoundWith('regular')
+	-- Next Round uses the insta EOR profile, like Insta  cc:next-round-timing
+	require('BiaManager'):EndRoundWith('insta')
 	Log(p_Player.name, p_Player.name .. " ran the next round")
 end
 
@@ -339,6 +338,7 @@ function Admin:OnRestartRound(p_Player)
 		return
 	end
 
+	require('BiaManager'):MarkOwnRestart()
 	RCON:SendCommand('mapList.restartRound')
 	Log(p_Player.name, p_Player.name .. " restarted the round")
 end

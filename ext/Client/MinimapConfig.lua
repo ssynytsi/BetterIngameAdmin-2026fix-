@@ -2,25 +2,43 @@
 MinimapConfig = class 'MinimapConfig'
 
 function MinimapConfig:OnExtensionLoaded()
-	self.m_LargeMap = false
+	self.m_LargeMap = true
 
 	-- check if this vext version supports the SettingsManager
 	if SettingsManager then
 		local s_ModSetting = SettingsManager:GetSetting("DefaultMinimapSize")
 
-		-- declare the ModSetting if it is unknown
+		-- declare the ModSetting if it is unknown (default: large map)
 		if not s_ModSetting then
 			local s_SettingOptions = SettingOptions()
 			s_SettingOptions.displayName = "Default Minimap Size"
 			s_SettingOptions.showInUi = false
-			s_ModSetting = SettingsManager:DeclareBool("DefaultMinimapSize", false, s_SettingOptions)
-			s_ModSetting.value = false
+			s_ModSetting = SettingsManager:DeclareBool("DefaultMinimapSize", true, s_SettingOptions)
+			s_ModSetting.value = true
+		end
+
+		-- one-time migration: the old default was the small map, switch once
+		local s_Migrated = SettingsManager:GetSetting("BiaMapSizeDefaultV1")
+
+		if not s_Migrated then
+			local s_MigrationOptions = SettingOptions()
+			s_MigrationOptions.displayName = "BIA minimap default v1"
+			s_MigrationOptions.showInUi = false
+			s_Migrated = SettingsManager:DeclareBool("BiaMapSizeDefaultV1", false, s_MigrationOptions)
+		end
+
+		if s_Migrated ~= nil and s_Migrated.value ~= true then
+			s_Migrated.value = true
+			s_ModSetting.value = true
 		end
 
 		self.m_LargeMap = s_ModSetting.value
 
 		if self.m_LargeMap then
 			WebUI:ExecuteJS(string.format("toggleMinimapSize(%s)", '"Large"'))
+		else
+			-- keep the settings page in sync with the saved choice
+			WebUI:ExecuteJS(string.format("toggleMinimapSize(%s)", '"Small"'))
 		end
 	end
 

@@ -1,56 +1,127 @@
 ---@class BiaManager
--- Server side of BetterIngameAdmin v3:
+-- Server side of BetterIngameAdmin:
 --   persistent map queue, ban/admin lists, map votes, admin say/yell,
 --   maplist reload, instavote and a persistent admin action log.
--- require('BiaManager') in ext/Server/__init__.lua (already there).
 BiaManager = class 'BiaManager'
 
 ---@type GameAdmin
 local m_GameAdmin = require('GameAdmin')
 ---@type ServerOwner
 local m_ServerOwner = require('ServerOwner')
+---@type BiaLog
+local m_BiaLog = require('BiaLog')
 
-local LOG_KEEP = 1000       -- hard cap on rows (only rows older than LOG_PROTECT_DAYS are ever trimmed)
-local LOG_MAX_AGE_DAYS = 6  -- auto-clean deletes rows this old or older...
-local LOG_CLEAN_EVERY_DAYS = 6 -- ...and runs once every this many days
-local LOG_PROTECT_DAYS = 3  -- the last N calendar days that HAVE log entries (before today) are never
-                            -- auto-deleted, however old they are; today is always kept too
+local LOG_KEEP = 1000        -- cap for UNPROTECTED rows (protected days are never trimmed)
 local LOG_SEND = 100        -- rows sent to the WebUI
-local VOTE_SECONDS = 30
-local VOTE_SHARE = 0.5      -- share of players needed for a map vote to pass early
+local LOG_DEBOUNCE = 15     -- seconds: settings changes are logged once, this long after the last change
+local VOTE_SECONDS = 60
+-- map vote turnout: this share of the real players has to vote (yes + no),
+-- and yes has to outnumber no. Admins change it in "Select Next Map".
+local VOTE_SHARE_DEFAULT, VOTE_SHARE_MIN, VOTE_SHARE_MAX = 30, 10, 100 -- percent
 local YELL_SECONDS = "8"
 local FAV_MAX = 10
+local FAV_MAPS_MAX = 64
 local BIGYELL_SECONDS = 6
+local PAYLOAD_MAX = 16384   -- bytes; bigger NetEvent payloads are dropped unread
+local INSTA_COOLDOWN = 120 -- seconds between instavotes by regular players (admins bypass)
+local MAPVOTE_COOLDOWN = 120 -- seconds between map-vote starts; global for non-admins (admins bypass)
+local LOG_MAX_AGE_DAYS = 6   -- auto-clean deletes rows this old or older...
+local LOG_CLEAN_EVERY_DAYS = 6 -- ...and runs once every this many days
+local LOG_PROTECT_DAYS = 3   -- the last N calendar days that HAVE log entries are never auto-deleted
 -- End-of-round screen profiles (seconds): menu / win message / scoreboard.
--- Instavote = Insta button. Regular = passed votes, Next Round, Force next,
--- and natural round ends.
 local EOR_DEFAULTS = {
 	insta = { menu = 2, msg = 2, board = 2 },
 	regular = { menu = 15, msg = 4, board = 4 }
 }
 local EOR_MIN, EOR_MAX = 2, 60 -- values under 2s can crash the game
--- How Insta / Next Round / Force next change the map:
+-- How Insta / Next Round change the map:
 --  'endround' = mapList.endRound (real end of round, EOR screen with the profile above)
---  'restart'  = mapList.runNextRound, then mapList.restartRound once the new map
---               has loaded (no EOR screen; the restart resets scores)
+--  'restart'  = mapList.runNextRound, then mapList.restartRound once the new map has loaded
 local MAP_CHANGE_MODES = { endround = true, restart = true }
+local ROUNDEND_MIN = 5  -- only reported by the [EOR] debug line in EndRoundWith (fork)
+local ROUNDEND_MAX = 55
 local RESTART_DELAY = 2 -- seconds after the new level loads
-local ROT_MIN_MAP_SECONDS = 180 -- maps shorter than this don't count at all in rotation stats (map, kills, deaths, score)
-local INSTA_COOLDOWN = 120 -- seconds between instavotes by regular players (admins bypass)
+local RESTART_MAX_TRIES = 3 -- restartRound is refused while the round spins up: retry, 5 s apart
+local ROT_MIN_MAP_SECONDS = 180 -- maps shorter than this don't count in rotation stats
+
 
 local function Popup(p_Player, p_Title, p_Text)
 	NetEvents:SendTo('PopupResponse', p_Player, { p_Title, p_Text })
 end
 
-local function DecodePayload(p_Payload)
-	if type(p_Payload) == 'table' then
-		return p_Payload
-	end
+-- Client payloads are untrusted: size-capped, decoded inside pcall, and the
+-- caller says which Lua type it expects ('table', 'string', 'number',
+-- 'boolean'); anything else comes back as nil.
+local function DecodePayload(p_Payload, p_Want)
+	local s_Value = p_Payload
+
 	if type(p_Payload) == 'string' then
-		return json.decode(p_Payload)
+		if #p_Payload > PAYLOAD_MAX then
+			return nil
+		end
+
+		local s_Ok, s_Decoded = pcall(json.decode, p_Payload)
+
+		if s_Ok and s_Decoded ~= nil then
+			s_Value = s_Decoded
+		end
 	end
-	return nil
+
+	if p_Want ~= nil and type(s_Value) ~= p_Want then
+		return nil
+	end
+
+	return s_Value
 end
+
+-- engine codes are [A-Za-z0-9_]: anything else is dropped before it reaches RCON
+local function CleanCode(p_Value)
+	if type(p_Value) ~= 'string' or #p_Value > 40 then
+		return ''
+	end
+
+	return (p_Value:gsub('[^%w_]', ''))
+end
+
+-- per player + key rate limit for public handlers (map list, rotation stats)
+local s_RateNext = {}
+
+local function RateLimited(p_Player, p_Key, p_Seconds)
+	if p_Player == nil or p_Player.name == nil then
+		return true
+	end
+
+	local s_Key = p_Player.name .. '|' .. p_Key
+	local s_Now = SharedUtils:GetTime()
+
+	if (s_RateNext[s_Key] or 0) > s_Now then
+		return true
+	end
+
+	s_RateNext[s_Key] = s_Now + p_Seconds
+	return false
+end
+
+-- English names for server-side chat lines (the WebUI localises codes itself)
+local MAP_NAMES = {
+	MP_001 = 'Grand Bazaar', MP_003 = 'Tehran Highway', MP_007 = 'Caspian Border', MP_011 = 'Seine Crossing',
+	MP_012 = 'Operation Firestorm', MP_013 = 'Damavand Peak', MP_017 = 'Noshahr Canals', MP_018 = 'Kharg Island',
+	MP_Subway = 'Operation Metro', XP1_001 = 'Strike at Karkand', XP1_002 = 'Gulf of Oman', XP1_003 = 'Sharqi Peninsula',
+	XP1_004 = 'Wake Island', XP2_Factory = 'Scrapmetal', XP2_Office = 'Operation 925', XP2_Palace = 'Donya Fortress',
+	XP2_Skybar = 'Ziba Tower', XP3_Desert = 'Bandar Desert', XP3_Alborz = 'Alborz Mountains', XP3_Shield = 'Armored Shield',
+	XP3_Valley = 'Death Valley', XP4_Quake = 'Epicenter', XP4_FD = 'Markaz Monolith', XP4_Parl = 'Azadi Palace',
+	XP4_Rubble = 'Talah Market', XP5_001 = 'Operation Riverside', XP5_002 = 'Nebandan Flats', XP5_003 = 'Kiasar Railroad',
+	XP5_004 = 'Sabalan Pipeline'
+}
+
+local MODE_NAMES = {
+	ConquestLarge0 = 'Conquest 64', ConquestSmall0 = 'Conquest', ConquestAssaultLarge0 = 'Conquest Assault 64',
+	ConquestAssaultSmall0 = 'Conquest Assault', ConquestAssaultSmall1 = 'Conquest Assault: Day 2', RushLarge0 = 'Rush',
+	SquadRush0 = 'Squad Rush', SquadDeathMatch0 = 'Squad Deathmatch', TeamDeathMatch0 = 'Team Deathmatch',
+	TeamDeathMatchC0 = 'TDM Close Quarters', Domination0 = 'Conquest Domination', GunMaster0 = 'Gun Master',
+	TankSuperiority0 = 'Tank Superiority', Scavenger0 = 'Scavenger', CaptureTheFlag0 = 'Capture the Flag',
+	AirSuperiority0 = 'Air Superiority'
+}
 
 -- cut to at most p_Max bytes without splitting a multi-byte UTF-8 character
 local function Utf8Cut(p_Text, p_Max)
@@ -78,6 +149,223 @@ local function Timestamp()
 	return string.format('+%ds', math.floor(SharedUtils:GetTime()))
 end
 
+-- Region settings + admin log housekeeping (SQLite only, no Lua os dependency)
+
+-- Every row carries `created` = unix seconds (INTEGER).
+local LOG_UNPROTECTED_SQL = [[
+	date(created, 'unixepoch', 'localtime') <> date(?, 'unixepoch', 'localtime')
+	AND date(created, 'unixepoch', 'localtime') NOT IN (
+		SELECT d FROM (
+			SELECT DISTINCT date(created, 'unixepoch', 'localtime') AS d FROM admin_log
+			WHERE date(created, 'unixepoch', 'localtime') < date(?, 'unixepoch', 'localtime')
+			ORDER BY d DESC LIMIT ]] .. LOG_PROTECT_DAYS .. [[
+		)
+	)]]
+
+local function DbNow()
+	local s_Rows = SQL:Query([[SELECT CAST(strftime('%s', 'now') AS INTEGER) AS now,
+		strftime('%Y-%m-%d %H:%M', 'now', 'localtime') AS ts]])
+
+	if s_Rows and s_Rows[1] then
+		return tonumber(s_Rows[1]['now']) or 0, tostring(s_Rows[1]['ts'] or '')
+	end
+
+	return 0, Timestamp()
+end
+
+function BiaManager:GetSetting(p_Key)
+	if not self:OpenDb() then
+		return nil
+	end
+
+	local s_Rows = SQL:Query('SELECT value FROM bia_settings WHERE key = ?', p_Key)
+	SQL:Close()
+
+	if s_Rows and s_Rows[1] then
+		return s_Rows[1]['value']
+	end
+
+	return nil
+end
+
+function BiaManager:SetSetting(p_Key, p_Value)
+	if not self:OpenDb() then
+		return
+	end
+
+	SQL:Query('INSERT OR REPLACE INTO bia_settings (key, value) VALUES (?, ?)', p_Key, tostring(p_Value))
+	SQL:Close()
+end
+
+-- Runs on every level load, but only acts once every LOG_CLEAN_EVERY_DAYS:
+-- deletes rows LOG_MAX_AGE_DAYS old or older, except rows from today and from
+-- the LOG_PROTECT_DAYS most recent dates that have entries.
+function BiaManager:AutoCleanLog()
+	if not self:OpenDb() then
+		return
+	end
+
+	local s_Now = DbNow()
+	local s_LastRows = SQL:Query("SELECT value FROM bia_settings WHERE key = 'log_cleaned_at'")
+	local s_Last = s_LastRows and s_LastRows[1] and tonumber(s_LastRows[1]['value']) or nil
+
+	if s_Now <= 0 then
+		SQL:Close()
+		return
+	end
+
+	if s_Last == nil then
+		-- first run: start the 6-day clock now, delete nothing yet
+		SQL:Query("INSERT OR REPLACE INTO bia_settings (key, value) VALUES ('log_cleaned_at', ?)", tostring(s_Now))
+		SQL:Close()
+		return
+	end
+
+	if s_Now - s_Last < LOG_CLEAN_EVERY_DAYS * 86400 then
+		SQL:Close()
+		return
+	end
+
+	SQL:Query('DELETE FROM admin_log WHERE created <= ? AND ' .. LOG_UNPROTECTED_SQL,
+		s_Now - LOG_MAX_AGE_DAYS * 86400, s_Now, s_Now)
+	local s_Changed = SQL:Query('SELECT changes() AS n')
+	local s_Deleted = s_Changed and s_Changed[1] and tonumber(s_Changed[1]['n']) or 0
+	SQL:Query("INSERT OR REPLACE INTO bia_settings (key, value) VALUES ('log_cleaned_at', ?)", tostring(s_Now))
+	SQL:Close()
+
+	print('BIA - LOG - auto-clean removed ' .. s_Deleted .. ' entr(y/ies) older than ' .. LOG_MAX_AGE_DAYS .. ' days')
+
+	if s_Deleted > 0 then
+		self:LoadLog()
+	end
+end
+
+-- Region admin log categories (same order + words as BIA_LOG_CATS in globals.js)
+local LOG_CATS = {
+	{ id = 'chat', words = { ' said: ', ' yelled: ', ' big-yelled: ' } },
+	{ id = 'danger', words = { 'kicked', 'banned', 'unbanned' } },
+	{ id = 'player', words = { ' to team ', ' killed ', 'promoted', 'admin rights', 'removed admin', 'swapped teams', 'assisted' } },
+	{ id = 'map', words = { 'queue', 'favorite', 'maplist', 'insta', 'map vote', 'next map', 'next round', 'restarted the round', 'forced', 'map change' } },
+	{ id = 'settings', words = { 'preset', 'mod settings', 'server name', 'end-of-round', 'round end', 'enemy kit', 'password' } },
+	{ id = 'upkeep', words = { 'admin log', 'rotation stats' } }
+}
+
+-- categories with their own Clear + On/Off controls in the admin log
+local LOG_SWITCHABLE = { chat = true, map = true, settings = true }
+local LOG_CAT_LABEL = { chat = 'Chat messages', map = 'Map rotation & votes', settings = 'Server & mod settings' }
+
+local function LogCategory(p_Text)
+	local s_Lower = string.lower(p_Text)
+
+	for _, l_Cat in ipairs(LOG_CATS) do
+		for _, l_Word in ipairs(l_Cat.words) do
+			if s_Lower:find(l_Word, 1, true) then
+				return l_Cat.id
+			end
+		end
+	end
+
+	return 'other'
+end
+
+function BiaManager:LogCatsPayload()
+	local s_Off = {}
+
+	for l_Id, _ in pairs(LOG_SWITCHABLE) do
+		s_Off[l_Id] = self:GetSetting('logcat_off_' .. l_Id) == '1'
+	end
+
+	return { off = s_Off }
+end
+
+function BiaManager:OnSetLogCat(p_Player, p_Payload)
+	if not self:IsAllowed(p_Player.name, 'admin') then
+		Popup(p_Player, 'Not allowed.', 'Changing the admin log needs the "Can Edit Rights" permission or server owner.')
+		return
+	end
+
+	local s_Data = DecodePayload(p_Payload, 'table')
+
+	if s_Data == nil or not LOG_SWITCHABLE[s_Data.cat] then
+		return
+	end
+
+	local s_On = s_Data.on == true
+	self:SetSetting('logcat_off_' .. s_Data.cat, s_On and '0' or '1')
+	-- written directly (not debounced): it decides what gets recorded
+	self:Log(p_Player.name, p_Player.name .. (s_On and ' turned on' or ' turned off') .. ' admin log category ' .. LOG_CAT_LABEL[s_Data.cat])
+	NetEvents:Broadcast('BiaLogCats', self:LogCatsPayload())
+	self:OnGetAdminLog(p_Player)
+end
+
+function BiaManager:OnClearLogCat(p_Player, p_Payload)
+	if not self:IsAllowed(p_Player.name, 'admin') then
+		Popup(p_Player, 'Not allowed.', 'Clearing the admin log needs the "Can Edit Rights" permission or server owner.')
+		return
+	end
+
+	local s_Cat = DecodePayload(p_Payload, 'string')
+
+	if s_Cat == nil or not LOG_SWITCHABLE[s_Cat] or not self:OpenDb() then
+		return
+	end
+
+	local s_Rows = SQL:Query('SELECT id, text FROM admin_log') or {}
+	local s_Ids = {}
+
+	for _, l_Row in ipairs(s_Rows) do
+		if LogCategory(tostring(l_Row['text'] or '')) == s_Cat then
+			s_Ids[#s_Ids + 1] = math.floor(tonumber(l_Row['id']) or 0)
+		end
+	end
+
+	-- delete in chunks (the ids are our own integers, safe to inline)
+	for i = 1, #s_Ids, 200 do
+		local s_Chunk = {}
+
+		for j = i, math.min(#s_Ids, i + 199) do
+			s_Chunk[#s_Chunk + 1] = tostring(s_Ids[j])
+		end
+
+		SQL:Query('DELETE FROM admin_log WHERE id IN (' .. table.concat(s_Chunk, ',') .. ')')
+	end
+
+	SQL:Close()
+	self:LoadLog()
+	self:Log(p_Player.name, p_Player.name .. ' cleared admin log category ' .. LOG_CAT_LABEL[s_Cat] .. ' (' .. #s_Ids .. ' entries)')
+	self:OnGetAdminLog(p_Player)
+end
+-- Endregion
+
+function BiaManager:OnClearAdminLog(p_Player)
+	-- clearing the log removes the audit trail, so it needs admin-list rights (or owner)
+	if not self:IsAllowed(p_Player.name, 'admin') then
+		Popup(p_Player, 'Not allowed.', 'Clearing the admin log needs the "Can Edit Rights" permission or server owner.')
+		return
+	end
+
+	if self:OpenDb() then
+		SQL:Query('DELETE FROM admin_log')
+		SQL:Close()
+	end
+
+	self.m_Log = {}
+	self.m_LogLoaded = true
+	-- the clear itself is the first entry of the fresh log
+	self:Log(p_Player.name, p_Player.name .. ' cleared the admin log')
+	NetEvents:SendTo('BiaAdminLog', p_Player, self.m_Log)
+end
+
+-- Endregion
+-- shared surfaces (native chat/yell) can't draw CJK: any 3-byte UTF-8
+-- message goes to the per-client WebUI overlay instead
+local function AnnounceSay(p_Text)
+	RCON:SendCommand('admin.say', { p_Text, 'all' })
+end
+
+local function AnnounceYell(p_Text, p_Seconds)
+	RCON:SendCommand('admin.yell', { p_Text, tostring(p_Seconds or 10), 'all' })
+end
 function BiaManager:__init()
 	self.m_QueueRandom = false
 	self.m_Queue = {}
@@ -89,8 +377,15 @@ function BiaManager:__init()
 	self.m_WarmupUntil = 0
 	self.m_MapCount = 0
 	self.m_InstaReadyAt = 0
-	self.m_RoundEndWait = nil  -- loaded lazily from mod.db
-	self.m_RoundEndAt = nil
+	self.m_InstaOpen = nil -- instavote_open, read lazily from mod.db
+	self.m_MapVoteReadyAt = 0
+	self.m_VoteShare = nil -- mapvote_share, read lazily from mod.db
+	-- roster: [name] = true (authenticated human), false (known bot), nil (unknown)
+	self.m_RealPlayers = {}
+	self.m_RosterDirty = false
+	self.m_RosterTick = 0
+	self.m_RosterSig = ''
+	self.m_PendingLogs = {}
 
 	NetEvents:Subscribe('SaveMapQueue', self, self.OnSaveMapQueue)
 	NetEvents:Subscribe('GetMapQueue', self, self.OnGetMapQueue)
@@ -99,7 +394,6 @@ function BiaManager:__init()
 	NetEvents:Subscribe('GetAdminList', self, self.OnGetAdminList)
 	NetEvents:Subscribe('AddAdmin', self, self.OnAddAdmin)
 	NetEvents:Subscribe('RemoveAdmin', self, self.OnRemoveAdmin)
-	NetEvents:Subscribe('ForceNextFromQueue', self, self.OnForceNextFromQueue)
 	NetEvents:Subscribe('AnnounceQueue', self, self.OnAnnounceQueue)
 	NetEvents:Subscribe('StartMapVote', self, self.OnStartMapVote)
 	NetEvents:Subscribe('MapVoteYes', self, self.OnMapVoteYes)
@@ -110,36 +404,80 @@ function BiaManager:__init()
 	NetEvents:Subscribe('BiaReloadMapList', self, self.OnReloadMapList)
 	NetEvents:Subscribe('BiaInstaMap', self, self.OnInstaMap)
 	NetEvents:Subscribe('BiaSay', self, self.OnSay)
+	NetEvents:Subscribe('BiaGetBotList', self, self.OnGetBotList)
 	NetEvents:Subscribe('BiaCancelMapVote', self, self.OnCancelMapVote)
 	NetEvents:Subscribe('BiaGetAdminLog', self, self.OnGetAdminLog)
 	NetEvents:Subscribe('BiaGetFavs', self, self.OnGetFavs)
 	NetEvents:Subscribe('BiaSaveFav', self, self.OnSaveFav)
 	NetEvents:Subscribe('BiaDeleteFav', self, self.OnDeleteFav)
 	NetEvents:Subscribe('BiaApplyFav', self, self.OnApplyFav)
+	NetEvents:Subscribe('BiaGetRoundEnd', self, self.OnGetRoundEnd)
+	NetEvents:Subscribe('BiaSetRoundEnd', self, self.OnSetRoundEnd)
+	NetEvents:Subscribe('BiaSetVoteShare', self, self.OnSetVoteShare)
+	NetEvents:Subscribe('BiaClientReady', self, self.OnClientReady)
+
+	-- Admin.lua (and anything else) logs through this event
+	Events:Subscribe('BIA:Log', self, self.OnLog)
+
+	-- ONE handler per engine event.
+	Events:Subscribe('Player:Left', self, self.OnPlayerLeft)
+	Events:Subscribe('Player:Authenticated', self, self.OnPlayerAuthenticated)
+	Events:Subscribe('Level:LoadResources', self, self.OnLoadResources)
+	Events:Subscribe('Level:Loaded', self, self.OnLevelLoaded)
+	Events:Subscribe('Server:RoundOver', self, self.OnRoundOver)
+	Events:Subscribe('Level:Destroy', self, self.OnLevelDestroy)
+	Events:Subscribe('Engine:Update', self, self.OnEngineUpdate)
+
+	self.m_Eor = {}
+	self.m_EorActive = nil
+	self.m_RoundEnding = false
+	self.m_MapChangeMode = nil
+	self.m_HideEnemyKits = nil
+	self.m_StatsBanked = false
+	self.m_StatBase = nil
+	self.m_LevelStart = nil
+	self.m_RestartAfterLoad = false
+	self.m_RestartAt = nil
+	self.m_ResetWarned = false
+
 	NetEvents:Subscribe('BiaClearAdminLog', self, self.OnClearAdminLog)
+	NetEvents:Subscribe('BiaClearLogCat', self, self.OnClearLogCat)
+	NetEvents:Subscribe('BiaSetLogCat', self, self.OnSetLogCat)
 	NetEvents:Subscribe('BiaGetEnemyKits', self, self.OnGetEnemyKits)
 	NetEvents:Subscribe('BiaSetEnemyKits', self, self.OnSetEnemyKits)
 	NetEvents:Subscribe('BiaGetRotationStats', self, self.OnGetRotationStats)
 	NetEvents:Subscribe('BiaGetEorProfiles', self, self.OnGetEorProfiles)
 	NetEvents:Subscribe('BiaSetEorProfile', self, self.OnSetEorProfile)
 	NetEvents:Subscribe('BiaSetMapChangeMode', self, self.OnSetMapChangeMode)
-	self:RegisterEorRcon()
+	NetEvents:Subscribe('BiaSetInstaOpen', self, self.OnSetInstaOpen)
 	NetEvents:Subscribe('BiaResetRotationStats', self, self.OnResetRotationStats)
-	NetEvents:Subscribe('BiaGetRoundEnd', self, self.OnGetRoundEnd)
-	NetEvents:Subscribe('BiaSetRoundEnd', self, self.OnSetRoundEnd)
 
-	Events:Subscribe('Server:RoundOver', self, self.OnRoundOver)
-	Events:Subscribe('Level:Destroy', self, self.OnLevelDestroy)
-	Events:Subscribe('Level:LoadResources', self, function(self)
-		self:SendEor('regular')
+	self:RegisterEorRcon()
+
+	RCON:RegisterCommand('bia.reload', RemoteCommandFlag.RequiresLogin, function(p_Command, p_Args, p_LoggedIn)
+		local s_Ok, s_Count = pcall(function()
+			return self:SoftReload()
+		end)
+
+		if not s_Ok then
+			return { 'Error', tostring(s_Count) }
+		end
+
+		print('BIA - RELOAD - soft reload done, state re-sent to ' .. tostring(s_Count) .. ' player(s)')
+		return { 'OK', tostring(s_Count) }
 	end)
 
-	-- Admin.lua (and anything else) logs through this event
-	Events:Subscribe('BIA:Log', self, self.OnLog)
+	-- hot reload: players already on the server never fire Authenticated again
+	self:SeedRosterFromServer()
 
-	Events:Subscribe('Level:Loaded', self, self.OnLevelLoaded)
-	Events:Subscribe('Player:Authenticated', self, self.OnPlayerAuthenticated)
-	Events:Subscribe('Engine:Update', self, self.OnEngineUpdate)
+	-- hot reload during a running level: start the rotation clock + baseline
+	-- now (else the next round end reports "elapsed=nil, no baseline")
+	pcall(function()
+		if SharedUtils:GetLevelName() ~= nil then
+			self.m_LevelStart = SharedUtils:GetTime()
+			self:StartRoundStats()
+		end
+	end)
 end
 
 -- The server owner is not in gameAdmin's adminList, so every CanX check returns
@@ -161,6 +499,153 @@ function BiaManager:IsAllowed(p_Name, p_Right)
 
 	return false
 end
+
+-- Region real-player roster: human = fired Player:Authenticated; after a hot
+-- reload a player is unknown until the account GUID decides.  cc:roster
+
+local ZERO_GUID = '00000000-0000-0000-0000-000000000000'
+
+local function HasAccount(p_Player)
+	local s_Ok, s_Guid = pcall(function()
+		return p_Player.accountGuid
+	end)
+
+	if not s_Ok or s_Guid == nil then
+		return nil
+	end
+
+	local s_Text = tostring(s_Guid)
+
+	if s_Text == '' or s_Text == 'nil' then
+		return nil
+	end
+
+	return s_Text ~= ZERO_GUID
+end
+
+function BiaManager:SeedRosterFromServer()
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if l_Player.name ~= nil and self.m_RealPlayers[l_Player.name] == nil then
+			self:ResolveUnknown(l_Player)
+		end
+	end
+end
+
+-- returns true / false / nil (still unknown)
+function BiaManager:ResolveUnknown(p_Player)
+	local s_Account = HasAccount(p_Player)
+
+	if s_Account ~= nil then
+		self.m_RealPlayers[p_Player.name] = s_Account
+		self.m_RosterDirty = true
+	end
+
+	return s_Account
+end
+
+function BiaManager:RosterState(p_Player)
+	if p_Player == nil or p_Player.name == nil then
+		return false
+	end
+
+	local s_State = self.m_RealPlayers[p_Player.name]
+
+	if s_State == nil then
+		s_State = self:ResolveUnknown(p_Player)
+	end
+
+	return s_State
+end
+
+function BiaManager:IsRealPlayer(p_Player)
+	return self:RosterState(p_Player) == true
+end
+
+function BiaManager:IsKnownBot(p_Player)
+	return self:RosterState(p_Player) == false
+end
+
+function BiaManager:OnPlayerLeft(p_Player)
+	if p_Player ~= nil and p_Player.name ~= nil then
+		self.m_RealPlayers[p_Player.name] = nil
+		self.m_RosterDirty = true
+	end
+end
+
+function BiaManager:BotListPayload()
+	local s_Bots = {}
+	local s_Unknown = {}
+
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if l_Player.name ~= nil then
+			local s_State = self:RosterState(l_Player)
+
+			if s_State == false then
+				s_Bots[#s_Bots + 1] = l_Player.name
+			elseif s_State == nil then
+				s_Unknown[#s_Unknown + 1] = l_Player.name
+			end
+		end
+	end
+
+	return { names = s_Bots, unknown = s_Unknown }
+end
+
+-- Names of the online bots (+ still-unknown players). The admin UI uses this
+-- instead of guessing from the BOT_ name prefix.
+function BiaManager:OnGetBotList(p_Player)
+	if not self:IsAllowed(p_Player.name, 'any') or RateLimited(p_Player, 'botlist', 1) then
+		return
+	end
+
+	NetEvents:SendTo('BiaBotList', p_Player, self:BotListPayload())
+end
+
+-- push a fresh bot list to every online admin (join / leave / bot spawn)
+function BiaManager:PushBotListToAdmins()
+	local s_Payload = nil
+
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if l_Player.name ~= nil and self:IsRealPlayer(l_Player) and self:IsAllowed(l_Player.name, 'any') then
+			s_Payload = s_Payload or self:BotListPayload()
+			NetEvents:SendTo('BiaBotList', l_Player, s_Payload)
+		end
+	end
+end
+
+-- bots don't fire Authenticated/Left reliably, so the player set is also
+-- compared every 3 s; a change (or a join/leave) refreshes the admins' cache
+function BiaManager:RosterTick(p_Delta)
+	self.m_RosterTick = self.m_RosterTick + p_Delta
+
+	if self.m_RosterTick < 3 then
+		return
+	end
+
+	self.m_RosterTick = 0
+	local s_Names = {}
+
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if l_Player.name ~= nil then
+			s_Names[#s_Names + 1] = l_Player.name
+		end
+	end
+
+	table.sort(s_Names)
+	local s_Sig = table.concat(s_Names, '\n')
+
+	if s_Sig ~= self.m_RosterSig then
+		self.m_RosterSig = s_Sig
+		self.m_RosterDirty = true
+	end
+
+	if self.m_RosterDirty then
+		self.m_RosterDirty = false
+		self:PushBotListToAdmins()
+	end
+end
+
+-- Endregion
 
 -- Region mod.db (every path closes the handle)
 
@@ -211,67 +696,16 @@ function BiaManager:OpenDb()
 		end
 	end
 
-	-- one-time upgrade of an older mod.db: admin_log gets a unix-time column
-	-- so cleanup can compare real dates. ALTER fails harmlessly if it exists.
+	-- one-time upgrade: admin_log gets the unix-time `created` column  cc:admin-log-created
 	if not self.m_DbMigrated then
 		self.m_DbMigrated = true
 		SQL:Query('ALTER TABLE admin_log ADD COLUMN created INTEGER')
-		SQL:Query([[UPDATE admin_log SET created = CAST(strftime('%s', ts) AS INTEGER)
+		SQL:Query([[UPDATE admin_log SET created = CAST(strftime('%s', ts, 'utc') AS INTEGER)
 			WHERE created IS NULL AND ts LIKE '____-__-__ __:__']])
 		SQL:Query([[UPDATE admin_log SET created = CAST(strftime('%s', 'now') AS INTEGER) WHERE created IS NULL]])
 	end
 
 	return true
-end
-
--- current time from SQLite (no dependency on Lua's os library in VU)
--- WHERE-clause fragment: row is NOT on today's date and NOT on one of the
--- LOG_PROTECT_DAYS most recent dates (before today) that have entries.
--- Bind: now, now (both unix seconds). Gaps don't count: with entries on
--- 9/12, 9/15, 9/16 and new ones on 9/18, all four dates are kept.
-local LOG_UNPROTECTED_SQL = [[
-	date(created, 'unixepoch', 'localtime') <> date(?, 'unixepoch', 'localtime')
-	AND date(created, 'unixepoch', 'localtime') NOT IN (
-		SELECT d FROM (
-			SELECT DISTINCT date(created, 'unixepoch', 'localtime') AS d FROM admin_log
-			WHERE date(created, 'unixepoch', 'localtime') < date(?, 'unixepoch', 'localtime')
-			ORDER BY d DESC LIMIT ]] .. LOG_PROTECT_DAYS .. [[
-		)
-	)]]
-
-local function DbNow()
-	local s_Rows = SQL:Query([[SELECT CAST(strftime('%s', 'now') AS INTEGER) AS now,
-		strftime('%Y-%m-%d %H:%M', 'now', 'localtime') AS ts]])
-
-	if s_Rows and s_Rows[1] then
-		return tonumber(s_Rows[1]['now']) or 0, tostring(s_Rows[1]['ts'] or '')
-	end
-
-	return 0, Timestamp()
-end
-
-function BiaManager:GetSetting(p_Key)
-	if not self:OpenDb() then
-		return nil
-	end
-
-	local s_Rows = SQL:Query('SELECT value FROM bia_settings WHERE key = ?', p_Key)
-	SQL:Close()
-
-	if s_Rows and s_Rows[1] then
-		return s_Rows[1]['value']
-	end
-
-	return nil
-end
-
-function BiaManager:SetSetting(p_Key, p_Value)
-	if not self:OpenDb() then
-		return
-	end
-
-	SQL:Query('INSERT OR REPLACE INTO bia_settings (key, value) VALUES (?, ?)', p_Key, tostring(p_Value))
-	SQL:Close()
 end
 
 function BiaManager:LoadQueue()
@@ -370,6 +804,13 @@ end
 
 -- Events:Dispatch('BIA:Log', adminName, text)
 function BiaManager:OnLog(p_Admin, p_Text)
+	-- a category switched off in the admin log is simply not recorded
+	local s_Cat = LogCategory(tostring(p_Text or ''))
+
+	if LOG_SWITCHABLE[s_Cat] and self:GetSetting('logcat_off_' .. s_Cat) == '1' then
+		return
+	end
+
 	if not self.m_LogLoaded then
 		self:LoadLog()
 	end
@@ -390,72 +831,43 @@ function BiaManager:OnLog(p_Admin, p_Text)
 		print('BIA - LOG - insert failed: ' .. tostring(SQL:Error()))
 	end
 
-	-- size cap, never touching protected days
-	SQL:Query('DELETE FROM admin_log WHERE id NOT IN (SELECT id FROM admin_log ORDER BY id DESC LIMIT ' .. LOG_KEEP .. ') AND ' .. LOG_UNPROTECTED_SQL,
-		s_Now, s_Now)
+	-- size cap: at most LOG_KEEP UNPROTECTED rows. Today and the protected
+	-- days are never trimmed, however many rows they hold.
+	SQL:Query('DELETE FROM admin_log WHERE id IN (SELECT id FROM admin_log WHERE ' .. LOG_UNPROTECTED_SQL ..
+		' ORDER BY created DESC, id DESC LIMIT -1 OFFSET ' .. LOG_KEEP .. ')', s_Now, s_Now)
 	SQL:Close()
 end
 
--- Runs on every level load, but only acts once every LOG_CLEAN_EVERY_DAYS:
--- deletes rows LOG_MAX_AGE_DAYS old or older, except rows from today and
--- from the LOG_PROTECT_DAYS most recent dates that have entries.
-function BiaManager:AutoCleanLog()
-	if not self:OpenDb() then
-		return
-	end
-
-	local s_Now = DbNow()
-	local s_LastRows = SQL:Query("SELECT value FROM bia_settings WHERE key = 'log_cleaned_at'")
-	local s_Last = s_LastRows and s_LastRows[1] and tonumber(s_LastRows[1]['value']) or nil
-
-	if s_Now <= 0 then
-		SQL:Close()
-		return
-	end
-
-	if s_Last == nil then
-		-- first run: start the 6-day clock now, delete nothing yet
-		SQL:Query("INSERT OR REPLACE INTO bia_settings (key, value) VALUES ('log_cleaned_at', ?)", tostring(s_Now))
-		SQL:Close()
-		return
-	end
-
-	if s_Now - s_Last < LOG_CLEAN_EVERY_DAYS * 86400 then
-		SQL:Close()
-		return
-	end
-
-	SQL:Query('DELETE FROM admin_log WHERE created <= ? AND ' .. LOG_UNPROTECTED_SQL,
-		s_Now - LOG_MAX_AGE_DAYS * 86400, s_Now, s_Now)
-	local s_Changed = SQL:Query('SELECT changes() AS n')
-	local s_Deleted = s_Changed and s_Changed[1] and tonumber(s_Changed[1]['n']) or 0
-	SQL:Query("INSERT OR REPLACE INTO bia_settings (key, value) VALUES ('log_cleaned_at', ?)", tostring(s_Now))
-	SQL:Close()
-
-	print('BIA - LOG - auto-clean removed ' .. s_Deleted .. ' entr(y/ies) older than ' .. LOG_MAX_AGE_DAYS .. ' days')
-
-	if s_Deleted > 0 then
-		self:LoadLog()
-	end
+-- Settings changes are logged ONCE, LOG_DEBOUNCE seconds after the last
+-- change with the same key: holding a +/- button no longer writes 30 rows.
+-- p_Text may be a function, evaluated at flush time (final value).
+function BiaManager:LogLater(p_Key, p_Admin, p_Text)
+	self.m_PendingLogs = self.m_PendingLogs or {}
+	self.m_PendingLogs[p_Key] = { at = SharedUtils:GetTime() + LOG_DEBOUNCE, admin = p_Admin, text = p_Text }
 end
 
-function BiaManager:OnClearAdminLog(p_Player)
-	-- clearing the log removes the audit trail, so it needs admin-list rights (or owner)
-	if not self:IsAllowed(p_Player.name, 'admin') then
-		Popup(p_Player, 'Not allowed.', 'Clearing the admin log needs the "Can Edit Rights" permission or server owner.')
+function BiaManager:FlushPendingLogs(p_All)
+	if self.m_PendingLogs == nil then
 		return
 	end
 
-	if self:OpenDb() then
-		SQL:Query('DELETE FROM admin_log')
-		SQL:Close()
-	end
+	local s_Now = SharedUtils:GetTime()
 
-	self.m_Log = {}
-	self.m_LogLoaded = true
-	-- the clear itself is the first entry of the fresh log
-	self:Log(p_Player.name, p_Player.name .. ' cleared the admin log')
-	NetEvents:SendTo('BiaAdminLog', p_Player, self.m_Log)
+	for l_Key, l_Entry in pairs(self.m_PendingLogs) do
+		if p_All or s_Now >= l_Entry.at then
+			self.m_PendingLogs[l_Key] = nil
+			local s_Text = l_Entry.text
+
+			if type(s_Text) == 'function' then
+				local s_Ok, s_Result = pcall(s_Text)
+				s_Text = s_Ok and s_Result or nil
+			end
+
+			if s_Text ~= nil then
+				self:Log(l_Entry.admin, tostring(s_Text))
+			end
+		end
+	end
 end
 
 function BiaManager:Log(p_Admin, p_Text)
@@ -523,12 +935,46 @@ function BiaManager:GetMapRotationArgs()
 	return { s_List, s_Indices }, s_Total
 end
 
+-- engine codes + English label of a 1-based map list index, read from the
+-- server's own map list (never from the client)
+function BiaManager:MapAt(p_Index)
+	local s_Args = self:GetMapRotationArgs()
+	local s_List = s_Args[1]
+	local s_Wpm = tonumber(s_List[2]) or 3
+	local s_Count = tonumber(s_List[1]) or 0
+	local s_Index = math.floor(tonumber(p_Index) or 0)
+
+	if s_Index < 1 or s_Index > s_Count then
+		return nil
+	end
+
+	local s_Base = 3 + (s_Index - 1) * s_Wpm
+	local s_Map = tostring(s_List[s_Base] or '')
+	local s_Mode = tostring(s_List[s_Base + 1] or '')
+	local s_Name = MAP_NAMES[s_Map] or s_Map
+	local s_ModeName = MODE_NAMES[s_Mode] or s_Mode
+
+	return {
+		index = s_Index,
+		map = s_Map,
+		gm = s_Mode,
+		name = s_Name,
+		modeName = s_ModeName,
+		label = s_ModeName ~= '' and (s_Name .. ' (' .. s_ModeName .. ')') or s_Name
+	}
+end
+
 function BiaManager:BroadcastMapRotation()
 	local s_Args = self:GetMapRotationArgs()
 	NetEvents:Broadcast('MapRotation', s_Args)
 end
 
 function BiaManager:OnGetMapRotation(p_Player)
+	-- mapList.list pages through RCON: public, so rate limited per player
+	if RateLimited(p_Player, 'maprot', 1) then
+		return
+	end
+
 	local s_Args = self:GetMapRotationArgs()
 	NetEvents:SendTo('BiaMapRotation', p_Player, s_Args)
 end
@@ -601,7 +1047,7 @@ function BiaManager:OnSaveMapQueue(p_Player, p_Payload)
 		return
 	end
 
-	local s_Data = DecodePayload(p_Payload)
+	local s_Data = DecodePayload(p_Payload, 'table')
 
 	if s_Data == nil then
 		print('BIA - QUEUE - SaveMapQueue: invalid payload from ' .. p_Player.name)
@@ -612,15 +1058,34 @@ function BiaManager:OnSaveMapQueue(p_Player, p_Payload)
 	self.m_QueueRandom = s_Data.random == true
 	self.m_Queue = {}
 
+	-- names come from our own map list (English, for chat): the client's
+	-- labels are in that admin's UI language and were not trusted anyway
 	if type(s_Data.maps) == 'table' then
-		for _, l_Entry in ipairs(s_Data.maps) do
-			local s_Index = tonumber(l_Entry.index)
+		local s_Rot = self:GetMapRotationArgs()
+		local s_List = s_Rot[1]
+		local s_Wpm = tonumber(s_List[2]) or 3
+		local s_Count = tonumber(s_List[1]) or 0
 
-			if s_Index ~= nil and s_Index >= 1 then
+		for _, l_Entry in ipairs(s_Data.maps) do
+			if #self.m_Queue >= 256 then
+				break
+			end
+
+			local s_Index = type(l_Entry) == 'table' and tonumber(l_Entry.index) or nil
+
+			if s_Index ~= nil then
+				s_Index = math.floor(s_Index)
+			end
+
+			if s_Index ~= nil and s_Index >= 1 and (s_Count == 0 or s_Index <= s_Count) then
+				local s_Base = 3 + (s_Index - 1) * s_Wpm
+				local s_Map = tostring(s_List[s_Base] or '')
+				local s_Gm = tostring(s_List[s_Base + 1] or '')
+
 				table.insert(self.m_Queue, {
 					index = s_Index,
-					name = tostring(l_Entry.name or ('MAP ' .. s_Index)),
-					mode = tostring(l_Entry.mode or '')
+					name = MAP_NAMES[s_Map] or (s_Map ~= '' and s_Map or ('MAP ' .. s_Index)),
+					mode = MODE_NAMES[s_Gm] or s_Gm
 				})
 			end
 		end
@@ -646,32 +1111,124 @@ function BiaManager:OnGetMapQueue(p_Player)
 	NetEvents:SendTo('MapQueue', p_Player, { random = self.m_QueueRandom, maps = self.m_Queue })
 end
 
-function BiaManager:OnPlayerAuthenticated(p_Player)
-	self:OnGetEnemyKits(p_Player)
-	local s_E = self.m_EorActive or self:GetEor('regular')
-	NetEvents:SendTo('BIA:EorTimes', p_Player, s_E.menu, s_E.msg, s_E.board)
+-- The UI says it is loaded (boot.js): re-send rights + state. Never assigns
+-- a NEW owner.  cc:hot-reload-rights
+function BiaManager:OnClientReady(p_Player)
+	if p_Player == nil or RateLimited(p_Player, 'ready', 5) then
+		return
+	end
+
+	-- answered 2 s later, not inside the reload burst: the client has just
+	-- re-created its UI and every module is still re-subscribing
+	self.m_ReadyQueue = self.m_ReadyQueue or {}
+	self.m_ReadyQueue[p_Player.name] = SharedUtils:GetTime() + 2
+end
+
+function BiaManager:ProcessReadyQueue()
+	if self.m_ReadyQueue == nil then
+		return
+	end
+
+	local s_Now = SharedUtils:GetTime()
+
+	for l_Name, l_At in pairs(self.m_ReadyQueue) do
+		if s_Now >= l_At then
+			self.m_ReadyQueue[l_Name] = nil
+			local s_Player = PlayerManager:GetPlayerByName(l_Name)
+
+			if s_Player ~= nil then
+				self:SendReadyState(s_Player)
+			end
+		end
+	end
+end
+
+-- bia.reload: re-read BIA's settings from mod.db, re-send rights + UI state;
+-- other extensions untouched; code changes still need a full reload.  cc:bia-reload
+function BiaManager:SoftReload()
+	self.m_VoteShare = nil
+	self.m_HideEnemyKits = nil
+	self.m_MapChangeMode = nil
+	self.m_InstaOpen = nil
+	self.m_Eor = {}
+	self.m_LogLoaded = false
+	self:LoadLog()
+	self.m_QueueLoaded = false
+	self:LoadQueue()
+
+	for _, l_Name in ipairs({ 'BiaKills', 'BiaWelcome', 'BiaRound', 'BiaTickets' }) do
+		pcall(function()
+			local s_Plugin = require(l_Name)
+			s_Plugin.m_EnabledLoaded = false
+
+			if s_Plugin.LoadValues ~= nil then
+				s_Plugin:LoadValues()
+			end
+		end)
+	end
+
+	m_BiaLog.m_Level = nil
+	require('ServerOwner'):LoadOwner()
+	require('GameAdmin'):RestoreCache()
+	self:SeedRosterFromServer()
+	self:BroadcastQueue()
+
+	local s_Count = 0
+
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if self:IsRealPlayer(l_Player) then
+			self:SendReadyState(l_Player)
+			s_Count = s_Count + 1
+		end
+	end
+
+	self.m_RosterDirty = true
+	return s_Count
+end
+
+function BiaManager:SendReadyState(p_Player)
+	local s_Owner = require('ServerOwner')
+
+	if s_Owner.m_Owner ~= nil and s_Owner.m_Owner == p_Player.name then
+		NetEvents:SendTo('ServerOwnerRights', p_Player)
+	end
+
+	require('GameAdmin'):OnAuthenticated(p_Player)
+
+	pcall(function()
+		require('ModSettings'):OnAuthenticated(p_Player)
+		require('GeneralSettings'):OnAuthenticated(p_Player)
+	end)
 
 	if #self.m_Queue > 0 or self.m_QueueRandom then
 		NetEvents:SendTo('MapQueue', p_Player, { random = self.m_QueueRandom, maps = self.m_Queue })
 	end
+
+	self:OnGetEnemyKits(p_Player)
+	self:OnGetEorProfiles(p_Player)
+	NetEvents:SendTo('BiaVoteShare', p_Player, { pct = self:GetVoteShare() })
+	NetEvents:SendTo('BiaLogLevel', p_Player, m_BiaLog:Level())
+	print('BIA - READY - UI ready from ' .. p_Player.name .. ', rights re-sent')
 end
 
--- The queue only advances when the map that actually loaded IS the queue
--- head. Insta-loads, votes and manual "Next Round"s of other maps no longer
--- throw away the map that was up next.
+function BiaManager:OnPlayerAuthenticated(p_Player)
+	self.m_RealPlayers[p_Player.name] = true
+	self.m_RosterDirty = true
+
+	if #self.m_Queue > 0 or self.m_QueueRandom then
+		NetEvents:SendTo('MapQueue', p_Player, { random = self.m_QueueRandom, maps = self.m_Queue })
+	end
+
+	self:OnGetEnemyKits(p_Player)
+	self:OnGetEorProfiles(p_Player)
+	NetEvents:SendTo('BiaVoteShare', p_Player, { pct = self:GetVoteShare() })
+	NetEvents:SendTo('BiaLogLevel', p_Player, m_BiaLog:Level())
+end
+
+-- The queue only advances when the map that actually loaded IS the queue head.
 function BiaManager:OnLevelLoaded(p_LevelName, p_GameMode, p_Round, p_RoundsPerMap)
 	self.m_WarmupUntil = SharedUtils:GetTime() + 12
-	self.m_RoundEnding = false
-	self.m_LevelStart = SharedUtils:GetTime()
-
-	if self.m_RestartAfterLoad then
-		self.m_RestartAfterLoad = false
-		self.m_RestartAt = SharedUtils:GetTime() + RESTART_DELAY
-	end
-	self:SendEor('regular')
 	self:ClearMapVote()
-	self:AutoCleanLog()
-	self:StartRoundStats()
 
 	if not self.m_QueueLoaded then
 		self:LoadQueue()
@@ -704,25 +1261,30 @@ function BiaManager:OnLevelLoaded(p_LevelName, p_GameMode, p_Round, p_RoundsPerM
 	end
 
 	self:BroadcastQueue()
-end
 
--- Loads the CURRENT head (the orange "up next" row). The old version rotated
--- the head to the back first, so it skipped exactly the map it promised.
-function BiaManager:OnForceNextFromQueue(p_Player)
-	if not self:IsAllowed(p_Player.name, 'map') then
-		return
+	-- round state, EOR profile, rotation clock, log housekeeping
+	m_BiaLog:Info('LEVEL', 'level loaded, map change mode=%s', tostring(self:GetMapChangeMode()))
+	m_BiaLog:Info('VERIFY', 'level mode=%s', tostring(self:GetMapChangeMode()))
+	self.m_RoundEnding = false
+	self.m_RoundEndingSince = nil
+	self.m_EndRoundCheckAt = nil
+	self.m_LevelStart = SharedUtils:GetTime()
+	-- restart timers belong to the map that just went away
+	self.m_RestartStatsAt = nil
+	self.m_RestartTries = nil
+
+	if self.m_RestartAfterLoad or self.m_ResetScoresAfterLoad then
+		-- 'restart' map change mode, or an endRound that the server refused and
+		-- that fell back to runNextRound: restartRound resets the carried scores
+		self.m_RestartAfterLoad = false
+		self.m_ResetScoresAfterLoad = false
+		self.m_RestartAt = SharedUtils:GetTime() + RESTART_DELAY
 	end
 
-	if #self.m_Queue == 0 then
-		Popup(p_Player, 'Queue empty.', 'Add maps to the queue first.')
-		return
-	end
-
-	self:ApplyNextMap()
-	local s_Name = tostring(self.m_Queue[1].name)
-	self:EndRoundWith('regular')
-	self:Log(p_Player.name, p_Player.name .. ' forced next map from queue: ' .. s_Name)
-	Popup(p_Player, 'Next map forced.', 'Loading: ' .. s_Name)
+	self:SendEor('regular')
+	self:AutoCleanLog()
+	self:StartRoundStats()
+	self.m_RosterDirty = true
 end
 
 function BiaManager:OnAnnounceQueue(p_Player)
@@ -758,30 +1320,36 @@ end
 -- Open to every player. Non-admins share a cooldown so one player can't
 -- chain-skip maps; admins/owner bypass it.
 function BiaManager:OnInstaMap(p_Player, p_Payload)
+	-- only the index is taken from the client; the label comes from our list
 	local s_Data = DecodePayload(p_Payload)
-	local s_Index, s_Label
+	local s_Index = nil
 
 	if type(s_Data) == 'table' then
 		s_Index = tonumber(s_Data.index)
-		s_Label = tostring(s_Data.name or '')
-
-		if s_Data.mode ~= nil and s_Data.mode ~= '' then
-			s_Label = s_Label .. ' (' .. tostring(s_Data.mode) .. ')'
-		end
-	else
-		s_Index = tonumber(s_Data or p_Payload)
+	elseif type(s_Data) == 'number' then
+		s_Index = s_Data
 	end
 
-	if s_Index == nil or s_Index < 1 or (self.m_MapCount > 0 and s_Index > self.m_MapCount) then
+	local s_Entry = s_Index ~= nil and self:MapAt(s_Index) or nil
+
+	if s_Entry == nil then
 		Popup(p_Player, 'Error.', 'That map is not in the rotation anymore. Refresh the list.')
 		return
 	end
 
-	if s_Label == nil or s_Label == '' then
-		s_Label = 'map #' .. s_Index
+	s_Index = s_Entry.index
+	local s_Label = s_Entry.label
+
+	-- Instavote: whether regular players may use it is a server setting (mod.db instavote_open);
+	-- default is admins only: on public servers people chain-skip maps.
+	local s_IsAdmin = self:IsAllowed(p_Player.name, 'map')
+
+	if not s_IsAdmin and not self:IsInstaOpen() then
+		Popup(p_Player, 'Error.', 'Only admins can instavote on this server.')
+		m_BiaLog:Warn('VERIFY', 'instavote requester=%s admin=0 open=0 result=deny', p_Player.name)
+		return
 	end
 
-	local s_IsAdmin = self:IsAllowed(p_Player.name, 'map')
 	local s_Now = SharedUtils:GetTime()
 
 	if not s_IsAdmin then
@@ -789,6 +1357,7 @@ function BiaManager:OnInstaMap(p_Player, p_Payload)
 
 		if s_Wait > 0 then
 			Popup(p_Player, 'Instavote cooling down.', 'The next instavote is available in ' .. s_Wait .. 's.')
+			m_BiaLog:Warn('VERIFY', 'instavote requester=%s admin=0 open=1 result=cooldown wait=%s', p_Player.name, tostring(s_Wait))
 			return
 		end
 	end
@@ -797,14 +1366,17 @@ function BiaManager:OnInstaMap(p_Player, p_Payload)
 
 	if s_Resp == nil or s_Resp[1] ~= 'OK' then
 		Popup(p_Player, 'Error.', 'mapList.setNextMapIndex failed: ' .. tostring(s_Resp and s_Resp[1]))
+		m_BiaLog:Error('INSTA', 'setNextMapIndex failed: %s', tostring(s_Resp and s_Resp[1]))
 		return
 	end
 
+	m_BiaLog:Info('VERIFY', 'instavote requester=%s admin=%s open=%s result=allow map=%s', p_Player.name, s_IsAdmin and '1' or '0', self:IsInstaOpen() and '1' or '0', s_Label)
 	self.m_InstaReadyAt = s_Now + INSTA_COOLDOWN
 	self:ClearMapVote()
-	RCON:SendCommand('admin.say', { p_Player.name .. ' instavoted: ' .. s_Label .. ' - loading now.', 'all' })
+	AnnounceSay(p_Player.name .. ' instavoted: ' .. s_Label .. ' - loading now.')
 	self:EndRoundWith('insta')
 	self:Log(p_Player.name, p_Player.name .. ' insta-loaded ' .. s_Label)
+	m_BiaLog:Info('INSTA', '%s insta-loaded %s', p_Player.name, s_Label)
 end
 
 -- Endregion
@@ -816,7 +1388,7 @@ function BiaManager:OnSay(p_Player, p_Payload)
 		return
 	end
 
-	local s_Data = DecodePayload(p_Payload)
+	local s_Data = DecodePayload(p_Payload, 'table')
 
 	if s_Data == nil then
 		return
@@ -993,7 +1565,10 @@ function BiaManager:OnAddAdmin(p_Player, p_Name)
 		return
 	end
 
-	if string.sub(p_Name, 1, 4) == 'BOT_' then
+	-- bots never authenticate, so the real-player registry is the reliable test
+	local s_Target = PlayerManager:GetPlayerByName(p_Name)
+
+	if s_Target ~= nil and not self:IsRealPlayer(s_Target) then
 		Popup(p_Player, 'That is a bot.', p_Name .. ' cannot be promoted.')
 		return
 	end
@@ -1044,6 +1619,7 @@ function BiaManager:OnGetAdminLog(p_Player)
 	end
 
 	NetEvents:SendTo('BiaAdminLog', p_Player, self.m_Log)
+	NetEvents:SendTo('BiaLogCats', p_Player, self:LogCatsPayload())
 end
 
 -- Endregion
@@ -1052,7 +1628,7 @@ end
 
 function BiaManager:ClearMapVote(p_Silent)
 	if self.m_MapVote ~= nil and not p_Silent then
-		NetEvents:Broadcast('MapVoteEnd', { success = false, name = self.m_MapVote.name or '', cancelled = true })
+		NetEvents:Broadcast('MapVoteEnd', { success = false, name = self.m_MapVote.name or '', map = self.m_MapVote.map, gm = self.m_MapVote.gm, cancelled = true })
 	end
 
 	self.m_MapVote = nil
@@ -1077,66 +1653,128 @@ function BiaManager:OnStartMapVote(p_Player, p_Payload)
 		return
 	end
 
-	local s_Data = DecodePayload(p_Payload)
+	-- one global cooldown for map votes started by regular players
+	local s_IsAdmin = self:IsAllowed(p_Player.name, 'map')
+
+	if not s_IsAdmin then
+		local s_Wait = math.ceil((self.m_MapVoteReadyAt or 0) - SharedUtils:GetTime())
+
+		if s_Wait > 0 then
+			Popup(p_Player, 'Cooldown is running.', 'Please wait ' .. s_Wait .. ' seconds and try again.')
+			return
+		end
+	end
+
+	-- Only the 1-based list index is read from the client.
+	local s_Data = DecodePayload(p_Payload, 'table')
 
 	if s_Data == nil then
 		return
 	end
 
-	-- 1-based list position, same base as the queue
-	local s_Index = tonumber(s_Data.index)
+	local s_Entry = self:MapAt(s_Data.index)
 
-	if s_Index == nil or s_Index < 1 or (self.m_MapCount > 0 and s_Index > self.m_MapCount) then
+	if s_Entry == nil then
 		return
 	end
 
-	local s_Name = tostring(s_Data.name or 'Map')
-	local s_Mode = tostring(s_Data.mode or '')
-	local s_PlayerCount = 0
+	local s_PlayerCount = self:CountRealPlayers()
+	local s_Seconds = VOTE_SECONDS
 
-	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
-		-- bots never vote, so they must not raise the bar either
-		if string.sub(l_Player.name, 1, 4) ~= 'BOT_' then
-			s_PlayerCount = s_PlayerCount + 1
-		end
+	if s_PlayerCount <= 1 then
+		s_Seconds = 1
 	end
 
 	self.m_MapVote = {
-		index = s_Index,
-		name = s_Name,
-		mode = s_Mode,
+		index = s_Entry.index,
+		map = s_Entry.map,
+		gm = s_Entry.gm,
+		name = s_Entry.name,
+		mode = s_Entry.modeName,
+		label = s_Entry.label,
 		starter = p_Player.name,
 		yes = { [p_Player.name] = true },
 		no = {},
 		yesCount = 1,
 		noCount = 0,
-		endsAt = SharedUtils:GetTime() + VOTE_SECONDS,
-		needed = math.max(1, math.ceil(s_PlayerCount * VOTE_SHARE))
+		endsAt = SharedUtils:GetTime() + s_Seconds,
+		-- TURNOUT needed (yes + no), see TryResolveMapVote
+		needed = math.max(1, math.ceil(s_PlayerCount * self:GetVoteShare() / 100)),
+		playerCount = s_PlayerCount
 	}
 
 	NetEvents:Broadcast('MapVoteStart', {
-		name = s_Name,
-		mode = s_Mode,
-		seconds = VOTE_SECONDS,
+		map = s_Entry.map,
+		gm = s_Entry.gm,
+		name = s_Entry.name,
+		mode = s_Entry.modeName,
+		seconds = s_Seconds,
 		yes = 1,
 		no = 0,
 		needed = self.m_MapVote.needed
 	})
 
-	RCON:SendCommand('admin.say', {
-		p_Player.name .. ' started a vote for next map: ' .. s_Name .. (s_Mode ~= '' and (' (' .. s_Mode .. ')') or '') .. ' - F8 yes / F9 no',
-		'all'
-	})
-	self:Log(p_Player.name, p_Player.name .. ' started a map vote for ' .. s_Name)
+	AnnounceSay(p_Player.name .. ' started a vote for next map: ' .. s_Entry.label .. ' - F8 yes / F9 no')
+	self:Log(p_Player.name, p_Player.name .. ' started a map vote for ' .. s_Entry.label)
 
-	-- 1-player server: passes immediately
-	self:TryResolveMapVote()
+	if not s_IsAdmin then
+		self.m_MapVoteReadyAt = SharedUtils:GetTime() + MAPVOTE_COOLDOWN
+	end
+end
+
+function BiaManager:CountRealPlayers()
+	local s_Count = 0
+
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if self:IsRealPlayer(l_Player) then
+			s_Count = s_Count + 1
+		end
+	end
+
+	return s_Count
+end
+
+-- map vote turnout share in percent (mod.db mapvote_share)
+function BiaManager:GetVoteShare()
+	if self.m_VoteShare == nil then
+		local s_Saved = tonumber(self:GetSetting('mapvote_share'))
+		self.m_VoteShare = math.max(VOTE_SHARE_MIN, math.min(VOTE_SHARE_MAX, math.floor(s_Saved or VOTE_SHARE_DEFAULT)))
+	end
+
+	return self.m_VoteShare
+end
+
+function BiaManager:OnSetVoteShare(p_Player, p_Payload)
+	if not self:IsAllowed(p_Player.name, 'map') then
+		return
+	end
+
+	local s_Pct = tonumber(DecodePayload(p_Payload))
+
+	if s_Pct == nil then
+		return
+	end
+
+	s_Pct = math.max(VOTE_SHARE_MIN, math.min(VOTE_SHARE_MAX, math.floor(s_Pct / 5 + 0.5) * 5))
+	self.m_VoteShare = s_Pct
+	self:SetSetting('mapvote_share', tostring(s_Pct))
+	NetEvents:Broadcast('BiaVoteShare', { pct = s_Pct })
+	local s_By = p_Player.name
+	self:LogLater('voteshare', s_By, function()
+		return s_By .. ' set the map vote turnout to ' .. self:GetVoteShare() .. '%'
+	end)
 end
 
 function BiaManager:CastVote(p_Player, p_Yes)
 	local s_Vote = self.m_MapVote
 
 	if s_Vote == nil then
+		return
+	end
+
+	-- only real players vote (bots never send this, but unknown/forged senders
+	-- must not count either: the turnout is computed from real players)
+	if not self:IsRealPlayer(p_Player) then
 		return
 	end
 
@@ -1167,7 +1805,18 @@ function BiaManager:CastVote(p_Player, p_Yes)
 	end
 
 	NetEvents:Broadcast('MapVoteUpdate', self:VoteCounts())
-	self:TryResolveMapVote()
+
+	-- resolve early only when the result can no longer change
+	if s_Vote.playerCount > 1 then
+		local s_Remaining = math.max(0, s_Vote.playerCount - s_Vote.yesCount - s_Vote.noCount)
+		local s_Turnout = s_Vote.yesCount + s_Vote.noCount
+		local s_YesWins = s_Vote.yesCount > s_Vote.noCount + s_Remaining and s_Turnout >= s_Vote.needed
+		local s_YesLost = s_Vote.noCount >= s_Vote.yesCount + s_Remaining
+
+		if s_YesWins or s_YesLost then
+			self:TryResolveMapVote(true)
+		end
+	end
 end
 
 function BiaManager:OnMapVoteYes(p_Player)
@@ -1183,34 +1832,32 @@ function BiaManager:OnCancelMapVote(p_Player)
 		return
 	end
 
-	local s_Name = self.m_MapVote.name
+	local s_Name = self.m_MapVote.label
 	self:ClearMapVote()
-	RCON:SendCommand('admin.say', { 'Map vote for ' .. s_Name .. ' was cancelled by an admin.', 'all' })
+	AnnounceSay('Map vote for ' .. s_Name .. ' was cancelled by an admin.')
 	self:Log(p_Player.name, p_Player.name .. ' cancelled the map vote for ' .. s_Name)
 end
 
 function BiaManager:TryResolveMapVote(p_ForceExpire)
 	local s_Vote = self.m_MapVote
-
 	if s_Vote == nil then
 		return
 	end
-
 	local s_Expired = p_ForceExpire or (SharedUtils:GetTime() >= s_Vote.endsAt)
-	local s_Passed = s_Vote.yesCount >= s_Vote.needed
-
-	if not s_Expired and not s_Passed then
+	if not s_Expired then
 		return
 	end
-
-	local s_Success = s_Vote.yesCount > s_Vote.noCount and s_Vote.yesCount >= 1
-
+	local s_TotalVotes = s_Vote.yesCount + s_Vote.noCount
+	local s_MetQuorum = s_TotalVotes >= s_Vote.needed
+	local s_Success = s_MetQuorum and s_Vote.yesCount > s_Vote.noCount
+	local s_Msg = s_Vote.label
 	if s_Success then
+		-- the voted map becomes the queue head (next map)
 		local s_Found = nil
 
-		for i, l_Entry in ipairs(self.m_Queue) do
+		for l_i, l_Entry in ipairs(self.m_Queue) do
 			if tonumber(l_Entry.index) == tonumber(s_Vote.index) then
-				s_Found = table.remove(self.m_Queue, i)
+				s_Found = table.remove(self.m_Queue, l_i)
 				break
 			end
 		end
@@ -1219,43 +1866,27 @@ function BiaManager:TryResolveMapVote(p_ForceExpire)
 			s_Found = { index = s_Vote.index, name = s_Vote.name, mode = s_Vote.mode }
 		end
 
+		-- the voted map becomes the queue head (next map)
 		table.insert(self.m_Queue, 1, s_Found)
 		self:SaveQueue()
 		self:ApplyNextMap()
 		self:BroadcastMapRotation()
 		self:BroadcastQueue()
-
-		RCON:SendCommand('admin.say', {
-			'Map vote passed: ' .. s_Vote.name .. ' is next (' .. s_Vote.yesCount .. 'Y / ' .. s_Vote.noCount .. 'N).',
-			'all'
-		})
-		self:OnLog(s_Vote.starter, 'Map vote passed: ' .. s_Vote.name)
-		-- loads at the normal end of this round (Regular profile); Insta is the immediate option
+		m_BiaLog:Info('VERIFY', 'vote result=pass map=%s moved_to_head=1 head=%s', s_Msg, tostring(self.m_Queue[1] and self.m_Queue[1].name))
+		AnnounceSay('Map vote passed: ' .. s_Msg .. ' is next (' .. s_Vote.yesCount .. 'Y / ' .. s_Vote.noCount .. 'N).')
+		m_BiaLog:Info('VOTE', 'passed: %s (%sY/%sN)', s_Msg, s_Vote.yesCount, s_Vote.noCount)
+		AnnounceYell('Next Map: ' .. s_Msg, 10)
+		self:OnLog(s_Vote.starter, 'Map vote passed: ' .. s_Msg)
 	else
-		RCON:SendCommand('admin.say', {
-			'Map vote failed for ' .. s_Vote.name .. ' (' .. s_Vote.yesCount .. 'Y / ' .. s_Vote.noCount .. 'N).',
-			'all'
-		})
+		m_BiaLog:Warn('VERIFY', 'vote result=fail map=%s', s_Msg)
+		AnnounceSay('Map vote failed for ' .. s_Msg .. ' (' .. s_Vote.yesCount .. 'Y / ' .. s_Vote.noCount .. 'N).')
+		m_BiaLog:Warn('VOTE', 'failed: %s (%sY/%sN)', s_Msg, s_Vote.yesCount, s_Vote.noCount)
 	end
-
-	NetEvents:Broadcast('MapVoteEnd', { success = s_Success, name = s_Vote.name })
+	NetEvents:Broadcast('MapVoteEnd', { success = s_Success, name = s_Vote.name, mode = s_Vote.mode, map = s_Vote.map, gm = s_Vote.gm })
 	self.m_MapVote = nil
 end
-
 function BiaManager:OnEngineUpdate(p_Delta)
-	if self.m_RestartAt ~= nil and SharedUtils:GetTime() >= self.m_RestartAt then
-		self.m_RestartAt = nil
-		print('BIA - MAPCHANGE - restartRound (resets scores)')
-		RCON:SendCommand('mapList.restartRound')
-	end
-
-	if self.m_EorLogAt ~= nil and SharedUtils:GetTime() >= self.m_EorLogAt then
-		self.m_EorLogAt = nil
-		local s_I, s_R = self:GetEor('insta'), self:GetEor('regular')
-		self:Log(self.m_EorLogBy, tostring(self.m_EorLogBy) .. string.format(
-			' set end-of-round timing: regular %d/%d/%ds (total %ds), instavote %d/%d/%ds',
-			s_R.menu, s_R.msg, s_R.board, s_R.menu + s_R.msg + s_R.board, s_I.menu, s_I.msg, s_I.board))
-	end
+	self:OnEngineUpdateRound(p_Delta)
 
 	if self.m_MapVote == nil then
 		return
@@ -1335,14 +1966,39 @@ function BiaManager:OnSaveFav(p_Player, p_Payload)
 		return
 	end
 
+	-- Stored per entry: engine codes (map + gm). Those are what makes a
+	-- favorite work with ANY maplist.txt; the index is only a hint. Codes are
+	-- taken from our own list when the index still points at a map.
 	local s_Maps = {}
 
 	if type(s_Data.maps) == 'table' then
 		for _, l_Entry in ipairs(s_Data.maps) do
-			local s_Index = tonumber(l_Entry.index)
+			if #s_Maps >= FAV_MAPS_MAX then
+				break
+			end
 
-			if s_Index ~= nil and s_Index >= 1 then
-				table.insert(s_Maps, { index = s_Index, name = tostring(l_Entry.name or ''), mode = tostring(l_Entry.mode or '') })
+			if type(l_Entry) == 'table' then
+				local s_Index = tonumber(l_Entry.index)
+				local s_Map = CleanCode(l_Entry.map)
+				local s_Gm = CleanCode(l_Entry.gm)
+
+				if (s_Map == '' or s_Gm == '') and s_Index ~= nil then
+					local s_At = self:MapAt(s_Index)
+
+					if s_At ~= nil then
+						s_Map, s_Gm = s_At.map, s_At.gm
+					end
+				end
+
+				if s_Map ~= '' and s_Gm ~= '' then
+					table.insert(s_Maps, {
+						index = s_Index,
+						map = s_Map,
+						gm = s_Gm,
+						name = MAP_NAMES[s_Map] or s_Map,
+						mode = MODE_NAMES[s_Gm] or s_Gm
+					})
+				end
 			end
 		end
 	end
@@ -1385,10 +2041,10 @@ function BiaManager:OnDeleteFav(p_Player, p_Payload)
 		return
 	end
 
-	local s_Name = DecodePayload(p_Payload)
+	local s_Name = DecodePayload(p_Payload, 'string')
 
-	if type(s_Name) ~= 'string' then
-		s_Name = tostring(p_Payload or '')
+	if s_Name == nil or #s_Name > 96 then
+		return
 	end
 
 	if not self:OpenDb() then
@@ -1401,10 +2057,8 @@ function BiaManager:OnDeleteFav(p_Player, p_Payload)
 	NetEvents:SendTo('BiaFavs', p_Player, self:ReadFavs())
 end
 
--- Load a favorite: every entry is resolved by engine code (map + mode).
--- Entries no longer in the rotation are appended to the LIVE rotation with
--- mapList.add (maplist.txt on disk is untouched), so every map still plays.
--- A later "Reload maplist.txt" drops those extra entries again.
+-- Load a favorite by engine code (map + mode); maps missing from the rotation
+-- are added to the LIVE rotation only.  cc:favorites
 function BiaManager:OnApplyFav(p_Player, p_Payload)
 	if not self:IsAllowed(p_Player.name, 'map') then
 		return
@@ -1439,11 +2093,23 @@ function BiaManager:OnApplyFav(p_Player, p_Payload)
 	local s_Queue = {}
 	local s_Added = {}
 	local s_Failed = {}
+	local s_Stored = {}
+	local s_Checked = 0
 
 	for _, l_Entry in ipairs(s_Data.maps) do
-		local s_Map = tostring(l_Entry.map or '')
-		local s_Mode = tostring(l_Entry.gm or '')
-		local s_Label = tostring(l_Entry.name or s_Map)
+		s_Checked = s_Checked + 1
+
+		if s_Checked > FAV_MAPS_MAX or type(l_Entry) ~= 'table' then
+			break
+		end
+
+		local s_Map = CleanCode(l_Entry.map)
+		local s_Mode = CleanCode(l_Entry.gm)
+		local s_Label = MAP_NAMES[s_Map] or s_Map
+
+		if s_Map ~= '' and s_Mode ~= '' then
+			table.insert(s_Stored, { map = s_Map, gm = s_Mode, name = s_Label, mode = MODE_NAMES[s_Mode] or s_Mode })
+		end
 
 		if s_Map ~= '' and s_Mode ~= '' then
 			local s_Index = FindIndex(s_Map, s_Mode)
@@ -1469,7 +2135,7 @@ function BiaManager:OnApplyFav(p_Player, p_Payload)
 			end
 
 			if s_Index ~= nil then
-				table.insert(s_Queue, { index = s_Index, name = s_Label, mode = tostring(l_Entry.mode or '') })
+				table.insert(s_Queue, { index = s_Index, name = s_Label, mode = MODE_NAMES[s_Mode] or s_Mode })
 			end
 		end
 	end
@@ -1478,6 +2144,34 @@ function BiaManager:OnApplyFav(p_Player, p_Payload)
 	self.m_Queue = s_Queue
 	self.m_QueueRandom = s_Data.random == true
 	self:SaveQueue()
+
+	-- an old favorite (saved before codes were stored) that the client could
+	-- resolve is written back with codes, silently, so it never needs it again
+	local s_FavName = type(s_Data.name) == 'string' and s_Data.name or nil
+
+	if s_FavName ~= nil and #s_Stored > 0 and self:OpenDb() then
+		local s_Rows = SQL:Query('SELECT data FROM fav_queues WHERE name = ?', s_FavName)
+
+		if s_Rows and s_Rows[1] then
+			local s_Ok, s_Old = pcall(json.decode, tostring(s_Rows[1]['data'] or ''))
+			local s_NeedsUpgrade = false
+
+			if s_Ok and type(s_Old) == 'table' and type(s_Old.maps) == 'table' then
+				for _, l_Old in ipairs(s_Old.maps) do
+					if type(l_Old) == 'table' and (l_Old.map == nil or l_Old.gm == nil) then
+						s_NeedsUpgrade = true
+					end
+				end
+			end
+
+			if s_NeedsUpgrade then
+				SQL:Query('UPDATE fav_queues SET data = ? WHERE name = ?',
+					json.encode({ maps = s_Stored, random = s_Data.random == true }), s_FavName)
+			end
+		end
+
+		SQL:Close()
+	end
 
 	if #self.m_Queue > 0 then
 		self:ApplyNextMap()
@@ -1504,6 +2198,36 @@ end
 
 -- Endregion
 
+-- Region round-end wait
+
+function BiaManager:GetRoundEndWait()
+	local s_R = self:GetEor('regular')
+	return s_R.menu + s_R.msg + s_R.board
+end
+
+function BiaManager:OnGetRoundEnd(p_Player)
+	self:OnGetEorProfiles(p_Player)
+end
+
+function BiaManager:OnSetRoundEnd(p_Player, p_Payload)
+	if not self:IsAllowed(p_Player.name, 'map') then
+		return
+	end
+
+	local s_Total = tonumber(DecodePayload(p_Payload) or p_Payload)
+
+	if s_Total == nil then
+		return
+	end
+
+	local s_R = self:GetEor('regular')
+	self:OnSetEorProfile(p_Player, { kind = 'regular', menu = s_Total - s_R.msg - s_R.board, msg = s_R.msg, board = s_R.board })
+end
+
+
+-- Endregion
+
+-- v3.3 additions: enemy kit icons, end of round, rotation stats
 -- Region enemy kit icons (server-wide, admin controlled)
 
 function BiaManager:GetHideEnemyKits()
@@ -1529,17 +2253,15 @@ function BiaManager:OnSetEnemyKits(p_Player, p_Payload)
 	self.m_HideEnemyKits = s_Hide
 	self:SetSetting('hide_enemy_kits', s_Hide and '1' or '0')
 	NetEvents:Broadcast('BiaKitPolicy', { hide = s_Hide })
-	self:Log(p_Player.name, p_Player.name .. (s_Hide and ' hid' or ' showed') .. ' enemy kit icons on the scoreboard')
+	local s_By = p_Player.name
+	self:LogLater('enemykits', s_By, function()
+		return s_By .. (self:GetHideEnemyKits() and ' hid' or ' showed') .. ' enemy kit icons on the scoreboard'
+	end)
 end
 
 -- Endregion
 
--- Region end of round (mapList.endRound + EOR screen profiles)
--- mapList.runNextRound aborts the round: no end-of-round sequence, and the
--- players' kills/deaths/score carry into the next map (the engine refuses
--- to reset them from Lua). mapList.endRound <team> runs the real end of
--- round, so stats reset normally. Its screen timing comes from the profile
--- sent to ext/Shared/BiaEndOfRound.lua right before.
+-- Region end of round (mapList.endRound + EOR screen profiles)  cc:endround
 
 function BiaManager:GetEor(p_Kind)
 	self.m_Eor = self.m_Eor or {}
@@ -1611,45 +2333,132 @@ function BiaManager:OnSetMapChangeMode(p_Player, p_Payload)
 
 	self.m_MapChangeMode = s_Mode
 	self:SetSetting('map_change_mode', s_Mode)
-	self:Log(p_Player.name, p_Player.name .. ' set map change method to ' .. (s_Mode == 'restart' and 'next map + restart' or 'end round'))
+	local s_By = p_Player.name
+	self:LogLater('mapchange', s_By, function()
+		return s_By .. ' set map change method to ' .. (self:GetMapChangeMode() == 'restart' and 'next map + restart' or 'end round')
+	end)
 	NetEvents:Broadcast('BiaEorProfiles', self:EorPayload())
 end
 
 -- 'restart' mode: hard switch now, restartRound once the new map is loaded
 function BiaManager:NextAndRestart(p_Kind)
 	self.m_RoundEnding = true
+	self.m_RoundEndingSince = SharedUtils:GetTime()
 	self.m_RestartAfterLoad = true
+	m_BiaLog:Info('VERIFY', 'mapchange restart_after_load kind=%s', tostring(p_Kind))
 	print('BIA - MAPCHANGE - runNextRound, restartRound after load (' .. p_Kind .. ')')
 	RCON:SendCommand('mapList.runNextRound')
 end
 
+-- Map change for Insta and Next Round (insta EOR profile). End round mode has
+-- safety nets: stale flag, own restarts, 8 s watchdog.  cc:endround-guards
 function BiaManager:EndRoundWith(p_Kind)
+	local s_Mode = self:GetMapChangeMode()
+	local s_Now = SharedUtils:GetTime()
+	m_BiaLog:Debug('EOR', 'round end wait bounds: %s..%s s', ROUNDEND_MIN, ROUNDEND_MAX)
+	m_BiaLog:Info('VERIFY', 'mapchange kind=%s mode=%s', tostring(p_Kind), tostring(s_Mode))
+	print('BIA - MAPCHANGE - ' .. tostring(p_Kind) .. ' requested, mode=' .. tostring(s_Mode))
+
 	if self.m_RoundEnding then
-		print('BIA - EOR - round already ending, ignored (' .. p_Kind .. ')')
-		return
+		local s_E = self.m_EorActive or self:GetEor('regular')
+		local s_Limit = (s_E.menu or 0) + (s_E.msg or 0) + (s_E.board or 0) + 30
+
+		if self.m_RoundEndingSince ~= nil and s_Now - self.m_RoundEndingSince > s_Limit then
+			print('BIA - MAPCHANGE - stale round-ending flag (' .. tostring(math.floor(s_Now - self.m_RoundEndingSince)) .. 's old) cleared')
+			self.m_RoundEnding = false
+		else
+			m_BiaLog:Warn('EOR', 'round already ending, ignored (%s)', tostring(p_Kind))
+			return
+		end
 	end
 
-	if self:GetMapChangeMode() == 'restart' then
+	if s_Mode == 'restart' then
 		self:NextAndRestart(p_Kind)
 		return
 	end
 
 	self:SendEor(p_Kind)
-	local s_Resp = RCON:SendCommand('mapList.endRound', { tostring(self:WinningTeam()) })
+	local s_OkTeam, s_Team = pcall(function()
+		return self:WinningTeam()
+	end)
+
+	if not s_OkTeam or s_Team == nil then
+		s_Team = 1
+	end
+
+	self.m_RoundOverSeen = false
+	local s_Resp = RCON:SendCommand('mapList.endRound', { tostring(s_Team) })
 
 	if s_Resp ~= nil and s_Resp[1] == 'OK' then
 		self.m_RoundEnding = true
-		local s_E = self:GetEor(p_Kind)
-		print('BIA - EOR - endRound (' .. p_Kind .. ', next map in ~' .. (s_E.menu + s_E.msg + s_E.board) .. 's)')
+		self.m_RoundEndingSince = s_Now
+		self.m_EndRoundCheckAt = s_Now + 8
+		m_BiaLog:Info('VERIFY', 'mapchange endround=ok kind=%s', tostring(p_Kind))
+		print('BIA - MAPCHANGE - endRound OK (' .. tostring(p_Kind) .. ', winner team ' .. tostring(s_Team) .. ')')
 	else
-		-- e.g. called during pre-round: fall back to the old hard switch
-		print('BIA - EOR - mapList.endRound refused (' .. tostring(s_Resp and s_Resp[1]) .. '), using runNextRound')
-		RCON:SendCommand('mapList.runNextRound')
+		m_BiaLog:Warn('VERIFY', 'mapchange endround=refused kind=%s rc=%s', tostring(p_Kind), tostring(s_Resp and s_Resp[1]))
+		print('BIA - MAPCHANGE - endRound refused (' .. tostring(s_Resp and s_Resp[1]) .. '), using runNextRound + restart')
+		self:HardSwitch()
 	end
 end
 
+-- the RoundOver that our own restartRound causes must not count as a round end
+function BiaManager:MarkOwnRestart()
+	self.m_OwnRestartUntil = SharedUtils:GetTime() + 10
+end
+
+-- runNextRound now; restartRound after the load resets the carried scores
+function BiaManager:HardSwitch()
+	self.m_RoundEnding = true
+	self.m_RoundEndingSince = SharedUtils:GetTime()
+	self.m_ResetScoresAfterLoad = true
+	RCON:SendCommand('mapList.runNextRound')
+end
+
+-- endRound said OK but the round never ended: change the map anyway
+function BiaManager:CheckEndRound()
+	if self.m_EndRoundCheckAt == nil or SharedUtils:GetTime() < self.m_EndRoundCheckAt then
+		return
+	end
+
+	self.m_EndRoundCheckAt = nil
+
+	if not self.m_RoundOverSeen then
+		print('BIA - MAPCHANGE - endRound answered OK but the round did not end: using runNextRound + restart')
+		self:HardSwitch()
+	end
+end
+
+
+-- Whether instavote is open to regular players: mod.db instavote_open, default 0 (admins only)
+function BiaManager:IsInstaOpen()
+	if self.m_InstaOpen == nil then
+		self.m_InstaOpen = self:GetSetting('instavote_open') == '1'
+	end
+
+	return self.m_InstaOpen == true
+end
+
+function BiaManager:OnSetInstaOpen(p_Player, p_Payload)
+	if not self:IsAllowed(p_Player.name, 'map') then
+		return
+	end
+
+	local s_Data = DecodePayload(p_Payload)
+	local s_On = s_Data == true or s_Data == 1 or s_Data == '1' or s_Data == 'true'
+
+	self.m_InstaOpen = s_On
+	self:SetSetting('instavote_open', s_On and '1' or '0')
+	m_BiaLog:Info('VERIFY', 'instavote_open set=%s by=%s', tostring(s_On), p_Player.name)
+	NetEvents:Broadcast('BiaInstaPolicy', { open = s_On })
+	local s_By = p_Player.name
+	self:LogLater('instaopen', s_By, function()
+		return s_By .. (self:IsInstaOpen() and ' opened instavote to all players' or ' limited instavote to admins')
+	end)
+end
+
 function BiaManager:EorPayload()
-	return { insta = self:GetEor('insta'), regular = self:GetEor('regular'), mode = self:GetMapChangeMode(), min = EOR_MIN }
+	return { insta = self:GetEor('insta'), regular = self:GetEor('regular'), mode = self:GetMapChangeMode(), instaOpen = self:IsInstaOpen(), min = EOR_MIN }
 end
 
 function BiaManager:OnGetEorProfiles(p_Player)
@@ -1682,36 +2491,22 @@ function BiaManager:OnSetEorProfile(p_Player, p_Payload)
 		self:SendEor('regular')
 	end
 
-	-- one log line, 15s after the last change
-	self.m_EorLogAt = SharedUtils:GetTime() + 15
-	self.m_EorLogBy = p_Player.name
+	-- one log line, LOG_DEBOUNCE seconds after the last change
+	local s_By = p_Player.name
+	self:LogLater('eor', s_By, function()
+		local s_Insta = self:GetEor('insta')
+		local s_Reg = self:GetEor('regular')
+		local s_Total = s_Reg.menu + s_Reg.msg + s_Reg.board
+		return s_By .. ' set end-of-round timing: regular ' .. s_Reg.menu .. '/' .. s_Reg.msg .. '/' .. s_Reg.board
+			.. 's (total ' .. s_Total .. 's), instavote ' .. s_Insta.menu .. '/' .. s_Insta.msg .. '/' .. s_Insta.board .. 's'
+	end)
 	NetEvents:Broadcast('BiaEorProfiles', self:EorPayload())
 end
 
--- Old "Round end wait" row = total length of the Regular profile.
--- Changing it adjusts the Regular menu time (message + scoreboard unchanged).
-function BiaManager:GetRoundEndWait()
-	local s_R = self:GetEor('regular')
-	return s_R.menu + s_R.msg + s_R.board
-end
+-- Endregion
 
-function BiaManager:OnGetRoundEnd(p_Player)
-	self:OnGetEorProfiles(p_Player)
-end
+-- Region v3.3: RCON compatibility + round hooks
 
-function BiaManager:OnSetRoundEnd(p_Player, p_Payload)
-	local s_Total = tonumber(DecodePayload(p_Payload) or p_Payload)
-
-	if s_Total == nil then
-		return
-	end
-
-	local s_R = self:GetEor('regular')
-	self:OnSetEorProfile(p_Player, { kind = 'regular', menu = s_Total - s_R.msg - s_R.board, msg = s_R.msg, board = s_R.board })
-end
-
--- RCON compatibility with the standalone mod: vars.endOfRoundTime <menu> <msg> <board>
--- sets the Regular profile.
 function BiaManager:RegisterEorRcon()
 	local s_Ok = pcall(function()
 		RCON:RegisterCommand('vars.endOfRoundTime', RemoteCommandFlag.RequiresLogin, function(p_Command, p_Args, p_LoggedIn)
@@ -1744,7 +2539,19 @@ function BiaManager:RegisterEorRcon()
 end
 
 function BiaManager:OnRoundOver(p_RoundTime, p_WinningTeam)
+	self.m_RoundOverSeen = true
+
+	-- our own restartRound (after a map change, or the Restart button) is not
+	-- a round end: setting the flag there left it stuck when no level load followed
+	if self.m_OwnRestartUntil ~= nil and SharedUtils:GetTime() < self.m_OwnRestartUntil then
+		self:BankRoundStats()
+		return
+	end
+
 	self.m_RoundEnding = true
+	self.m_RoundEndingSince = SharedUtils:GetTime()
+	print('BIA - STATS - round over, banking (elapsed='
+		.. tostring(self.m_LevelStart and math.floor(SharedUtils:GetTime() - self.m_LevelStart) or 'nil') .. 's)')
 	self:BankRoundStats()
 end
 
@@ -1754,17 +2561,14 @@ function BiaManager:OnLevelDestroy()
 	-- back to Regular BEFORE the next level's EOR instances load, so an
 	-- Instavote profile never leaks into the next map's natural round end
 	self:SendEor('regular')
+	-- pending settings logs belong to this session, write them now
+	self:FlushPendingLogs(true)
 end
 
 -- Endregion
 
--- Region per-round stats + rotation totals
--- Round stats: reset on every Level:Loaded. If the engine refuses the write
--- (read-only property), a per-player baseline makes the BANKED numbers
--- correct anyway (delta = now - baseline).
--- Rotation totals: banked once per map (RoundOver, or Level:Destroy for maps
--- skipped with Next Round). A rotation = as many maps as the queue holds, or
--- the whole map list without a queue; then the totals start over.
+-- Region per-round stats + rotation totals (baseline if the engine refuses
+-- the reset; totals banked once per map).  cc:rotation-stats
 
 function BiaManager:StatsOf(p_Player)
 	return tonumber(p_Player.kills) or 0, tonumber(p_Player.deaths) or 0, tonumber(p_Player.score) or 0
@@ -1819,12 +2623,26 @@ end
 
 -- a map counts as played only after ROT_MIN_MAP_SECONDS (pre-round alone doesn't)
 function BiaManager:MapCounts()
-	return self.m_LevelStart ~= nil and (SharedUtils:GetTime() - self.m_LevelStart) >= ROT_MIN_MAP_SECONDS
+	-- fallback: if Level:Loaded was ever missed (mod reloaded mid-session) the
+	-- clock starts here instead of blocking rotation totals forever
+	if self.m_LevelStart == nil then
+		self.m_LevelStart = SharedUtils:GetTime()
+		print('BIA - STATS - rotation clock was missing, started now')
+		return false
+	end
+
+	return (SharedUtils:GetTime() - self.m_LevelStart) >= ROT_MIN_MAP_SECONDS
 end
 
 function BiaManager:BankRoundStats()
-	if self.m_StatsBanked or self.m_StatBase == nil then
+	if self.m_StatsBanked then
 		return
+	end
+
+	if self.m_StatBase == nil then
+		-- Level:Loaded never ran (mod reloaded mid-map): everything counts as this map
+		self.m_StatBase = {}
+		print('BIA - STATS - no baseline for this map, banking full player values')
 	end
 
 	self.m_StatsBanked = true
@@ -1865,7 +2683,8 @@ function BiaManager:BankRoundStats()
 	end
 
 	SQL:Close()
-	print('BIA - STATS - map banked into rotation totals (' .. s_Played .. ' map(s) this rotation' .. (s_Counts and '' or ', this one too short to count') .. ')')
+	print('BIA - STATS - map banked into rotation totals (' .. s_Played .. ' map(s) this rotation, '
+		.. #PlayerManager:GetPlayers() .. ' player row(s))')
 end
 
 function BiaManager:ClearRotationStats()
@@ -1878,8 +2697,27 @@ end
 
 -- totals + the live (not yet banked) current map, sorted by score
 function BiaManager:OnGetRotationStats(p_Player)
+	-- the panel refreshes every 30 s; anything faster is a client hammering it
+	if RateLimited(p_Player, 'rotstats', 2) then
+		return
+	end
+
 	local s_ByName = {}
 	local s_Played = 0
+
+	-- diagnostics: one debug line per minute (SharedUtils:GetTime() is seconds)
+	local s_Now = SharedUtils:GetTime()
+	if self.m_RotDbgAt == nil or (s_Now - self.m_RotDbgAt) >= 60 then
+		self.m_RotDbgAt = s_Now
+		print('BIA - STATS - debug: levelStart=' .. tostring(self.m_LevelStart)
+			.. ' elapsed=' .. tostring(self.m_LevelStart and (s_Now - self.m_LevelStart) or 'nil')
+			.. ' banked=' .. tostring(self.m_StatsBanked)
+			.. ' base=' .. tostring(self.m_StatBase and #self.m_StatBase or 'nil')
+			.. ' mapCounts=' .. tostring(self:MapCounts())
+			.. ' queue=' .. tostring(#self.m_Queue)
+			.. ' mapCount=' .. tostring(self.m_MapCount)
+			.. ' players=' .. tostring(#PlayerManager:GetPlayers()))
+	end
 
 	if self:OpenDb() then
 		local s_Rows = SQL:Query('SELECT * FROM rotation_stats')
@@ -1958,6 +2796,53 @@ function BiaManager:OnResetRotationStats(p_Player)
 	self:StartRoundStats()
 	self:Log(p_Player.name, p_Player.name .. ' reset the rotation stats')
 	self:OnGetRotationStats(p_Player)
+end
+
+-- Region v3.3 event handlers (driven by the extra subscriptions in __init__;
+-- the 0.3.1 handlers above stay registered and unchanged)
+
+function BiaManager:OnLoadResources()
+	self:SendEor('regular')
+end
+
+-- restart retries, stats re-baseline, debounced logs, roster refresh
+function BiaManager:OnEngineUpdateRound(p_Delta)
+	if self.m_RestartAt ~= nil and SharedUtils:GetTime() >= self.m_RestartAt then
+		self.m_RestartAt = nil
+		local s_Attempt = (self.m_RestartTries or 0) + 1
+		self:MarkOwnRestart()
+		local s_Resp = RCON:SendCommand('mapList.restartRound')
+
+		if s_Resp ~= nil and s_Resp[1] == 'OK' then
+			m_BiaLog:Info('VERIFY', 'restart attempt=%s result=ok', tostring(s_Attempt))
+			-- the engine zeroes kills/deaths right after the restart, so the
+			-- rotation baselines have to be taken again (else 0 for this map)
+			self.m_RestartStatsAt = SharedUtils:GetTime() + 5
+		else
+			-- refused while the round is still spinning up: try again
+			self.m_RestartTries = (self.m_RestartTries or 0) + 1
+
+			if self.m_RestartTries < RESTART_MAX_TRIES then
+				self.m_RestartAt = SharedUtils:GetTime() + 5
+				m_BiaLog:Warn('VERIFY', 'restart attempt=%s result=refused rc=%s', tostring(s_Attempt), tostring(s_Resp and s_Resp[1]))
+			else
+				self.m_RestartTries = nil
+				m_BiaLog:Error('VERIFY', 'restart result=gave_up attempts=%s', tostring(s_Attempt))
+			end
+		end
+	end
+
+	if self.m_RestartStatsAt ~= nil and SharedUtils:GetTime() >= self.m_RestartStatsAt then
+		self.m_RestartStatsAt = nil
+		self.m_RestartTries = nil
+		self:StartRoundStats()
+		print('BIA - STATS - baselines re-taken after the reset restart')
+	end
+
+	self:CheckEndRound()
+	self:ProcessReadyQueue()
+	self:FlushPendingLogs(false)
+	self:RosterTick(p_Delta)
 end
 
 -- Endregion

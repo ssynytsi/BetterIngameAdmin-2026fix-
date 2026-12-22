@@ -10,6 +10,12 @@ end
 
 function LoadingScreen:RegisterCommands()
 	RCON:RegisterCommand("vars.bannerUrl", RemoteCommandFlag.None, function(p_Command, p_Args, p_LoggedIn)
+		-- reads are public (RemoteCommandFlag.None keeps the old get behaviour),
+		-- but changing the banner needs an RCON login
+		if p_Args ~= nil and p_Args[1] ~= nil and p_LoggedIn ~= true then
+			return {'LogInRequired'}
+		end
+
 		if p_Args ~= nil then
 			if p_Args[1] == "" then
 				self.m_BannerUrl = "fb://UI/Static/ServerBanner/BFServerBanner"

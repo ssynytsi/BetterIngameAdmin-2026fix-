@@ -1,0 +1,1399 @@
+body {
+font-family: bffont;
+width: 1074px;
+margin-left: calc((100vw - 1074px) / 2);
+margin-top: calc((100vh - 473px) / 2);
+user-select: none;
+}
+#scoreboard {
+display: none;
+z-index: 2;
+}
+/* Region Scoreboard */
+.sbTable {
+text-align: left;
+padding: 10px;
+display: flex;
+flex-direction: column;
+height: 448px;
+width: 536px;
+overflow-y: auto;
+overflow-x: hidden;
+padding: 0;
+margin-top: 30px;
+}
+#table1 #firstrow,
+#table1 #firstrow:hover {
+background: linear-gradient(#73c3ff, #7ac6ffad) !important;
+}
+#table2 #firstrow,
+#table2 #firstrow:hover,
+#table3 #firstrow,
+#table3 #firstrow:hover,
+#table4 #firstrow,
+#table4 #firstrow:hover {
+background: linear-gradient(#963232, #993737a3) !important;
+}
+#table3,
+#table4,
+#tables,
+#clientSettings {
+display: none;
+}
+#firstrow {
+color: #fff;
+height: 30px;
+font-size: 18px;
+background-color: #555;
+text-shadow: 0px 0px 7px #ffffff82;
+position: absolute;
+width: 536px;
+margin-top: -30px;
+line-height: 24px;
+}
+.sbBody > div {
+height: 28px;
+font-size: 16.5px;
+background: linear-gradient(#27343c, #263239d1);
+color: #fff;
+border-top: 0;
+width: 100%;
+text-shadow: 0px 0px 10px #6ed7ff;
+}
+#localPlayerScoreboard,
+#biaPinnedRow {
+background: linear-gradient(
+rgba(255, 156, 55, 0.96),
+rgba(181, 109, 35, 0.96)
+);
+color: #000 !important;
+text-shadow: 0px 0px 7px #000406a3;
+}
+#squadMates {
+background: linear-gradient(#759532, rgba(117, 149, 50, 0.67));
+text-shadow: 0px 0px 6px #c1ccba;
+}
+.isDead {
+text-shadow: none;
+color: #a6a6a6;
+}
+#team1,
+#team2,
+#team3,
+#team4 {
+width: calc(535px * 0.1);
+}
+#place1,
+#place2,
+#place3,
+#place4 {
+width: calc(535px * 0.05);
+}
+#tickets1,
+#tickets2,
+#tickets3,
+#tickets4 {
+width: calc(535px * 0.5);
+}
+#name1,
+#name2,
+#name3,
+#name4 {
+font-size: 16px;
+padding-left: 50px;
+width: calc(535px * 0.48);
+}
+#localPlayerScoreboard #name1,
+#biaPinnedRow #name1 {
+text-shadow: 0px 0px 1px rgba(0, 0, 0, 0.79);
+}
+#killsHeader1,
+#killsHeader2,
+#killsHeader3,
+#killsHeader4,
+#kills1,
+#kills2,
+#kills3,
+#kills4 {
+width: calc(535px * 0.08);
+}
+#deathsHeader1,
+#deathsHeader2,
+#deathsHeader3,
+#deathsHeader4,
+#deaths1,
+#deaths2,
+#deaths3,
+#deaths4 {
+width: calc(535px * 0.08);
+}
+#scoreHeader1,
+#scoreHeader2,
+#scoreHeader3,
+#scoreHeader4,
+#points1,
+#points2,
+#points3,
+#points4 {
+width: calc(535px * 0.13);
+}
+#pingHeader1,
+#pingHeader2,
+#pingHeader3,
+#pingHeader4,
+#ping1,
+#ping2,
+#ping3,
+#ping4 {
+width: calc(535px * 0.08);
+}
+#team1,
+#team2,
+#team3,
+#team4 {
+padding-left: 10px;
+}
+#place1,
+#place2,
+#place3,
+#place4 {
+padding-left: 5px;
+}
+#action {
+margin-top: 3px;
+width: 0px;
+height: 0px;
+border-style: solid;
+border-width: 8px 7.5px 0 7.5px;
+border-color: #ffffff transparent;
+}
+.sbBody > div:hover {
+background: linear-gradient(#fff, #bfbfbfd6) !important;
+color: #000;
+text-shadow: 0px 0px 7px #000406a3;
+}
+.sbBody > div:hover .sbCell #action,
+#localPlayerScoreboard .sbCell #action,
+#biaPinnedRow .sbCell #action {
+border-color: #333 transparent transparent transparent;
+}
+.sbBody > div:hover .sbCell #action:hover,
+#localPlayerScoreboard .sbCell #action:hover,
+#biaPinnedRow .sbCell #action:hover {
+border-color: #000 transparent;
+}
+#table1,
+#table3 {
+margin-right: 1px;
+}
+#empty {
+background: linear-gradient(
+rgba(55, 55, 55, 0.6),
+rgba(40, 40, 40, 0.52)
+) !important;
+}
+#table2,
+#table4 {
+margin-left: 1px;
+}
+/* Endregion */
+/* Region Popup */
+#popup {
+width: 500px;
+height: 444px;
+position: absolute;
+left: calc(50vw - 250px);
+background-color: rgba(0, 0, 0, 0.9);
+text-align: center;
+display: none;
+text-transform: uppercase;
+overflow-y: auto;
+overflow-x: hidden;
+margin-top: 34px;
+box-shadow: 0px 0px 0px 16000px #00000087;
+}
+#titlepopup {
+color: #000;
+font-weight: 600;
+background: linear-gradient(
+rgba(255, 156, 55, 0.96),
+rgba(181, 109, 35, 0.96)
+);
+height: 34px;
+font-size: 19px;
+line-height: 34px;
+margin-top: -34px;
+width: inherit;
+position: fixed;
+text-shadow: 0px 0px 7px #000406a3;
+}
+#popupelement {
+margin: 21px 100px;
+padding: 20px;
+border: 1px solid #fff;
+color: #fff;
+}
+#popupelement:hover {
+background-color: #fff;
+color: #000;
+}
+/* Endregion */
+/* Region Popup Response */
+#popupResponse {
+width: 610px;
+height: 37%;
+position: absolute;
+left: calc(50vw - 305px);
+background-color: rgba(0, 0, 0, 0.9);
+text-align: left;
+text-transform: uppercase;
+display: none;
+overflow-y: auto;
+overflow-x: hidden;
+top: 36.2%;
+box-shadow: 0px 0px 0px 16000px #00000087;
+}
+#titlepopupResponse {
+color: #000;
+font-weight: 600;
+background: linear-gradient(
+rgba(255, 156, 55, 0.96),
+rgba(181, 109, 35, 0.96)
+);
+height: 34px;
+font-size: 20px;
+line-height: 30px;
+margin-top: -34px;
+width: inherit;
+position: fixed;
+text-shadow: 0px 0px 7px #000406a3;
+}
+#titlepopupResponse span {
+padding-left: 18px;
+}
+#popupelementResponse {
+padding: 20px 18px;
+font-size: 20px;
+text-transform: none;
+text-shadow: 0px 0px 7px #55b5ff;
+color: #fff;
+}
+#popupResponseButton {
+padding: 5.5px 20px;
+font-size: 17px;
+font-weight: 900;
+text-transform: none;
+text-shadow: 0px 0px 7px #040404;
+background: linear-gradient(
+rgba(255, 255, 255, 0.96),
+rgba(174, 174, 174, 0.96)
+);
+width: 22px;
+left: 50%;
+margin-left: -34px;
+bottom: 13px;
+position: absolute;
+color: #000;
+}
+#popupResponseButton:hover {
+background: linear-gradient(
+rgba(234, 234, 234, 0.96),
+rgba(174, 174, 174, 0.96)
+);
+}
+/* Endregion */
+/* Region Vote stuff */
+#votepopup {
+margin: auto;
+position: absolute;
+bottom: 50vh;
+left: 0;
+overflow: visible;
+display: none;
+z-index: 1;
+}
+#orangeRect {
+background: linear-gradient(
+rgba(255, 156, 55, 0.96),
+rgba(181, 109, 35, 0.96)
+);
+width: 250px;
+height: 40px;
+padding: 0px 10px;
+color: #fff;
+font-weight: 600;
+line-height: 11px;
+font-size: 14px;
+}
+#voteyes,
+#voteno {
+border: 0;
+background: linear-gradient(rgba(41, 56, 63, 0.8), rgba(55, 64, 68, 0.8));
+height: 4.3%;
+color: #fff;
+padding-left: 15px;
+line-height: 9px;
+font-size: 14px;
+display: flex;
+flex-direction: column;
+bottom: 0;
+}
+label {
+font-family: bffont;
+color: white;
+text-shadow: 2px 2px 10px #7fccff;
+display: block;
+overflow: hidden;
+white-space: nowrap;
+line-height: 1.7em;
+margin-left: 3%;
+letter-spacing: 0.3px;
+}
+#votetitleleft {
+color: #000;
+text-transform: uppercase;
+}
+#votetitleright {
+width: 20%;
+text-transform: uppercase;
+}
+#countyesvotes,
+#countnovotes {
+padding-right: 15px;
+}
+/* Endregion */
+/* Region manually added dropDown with CSS for "Move" to "Squad" */
+.dropdown {
+position: relative;
+margin-left: 7px;
+}
+.dropdown input {
+font-family: bffont;
+padding: 10px;
+}
+.dropdown-content {
+display: none;
+position: absolute;
+border-top: 1px solid #eee;
+border-right: 1px solid #eee;
+border-left: 1px solid #eee;
+border-bottom: 1px solid #eee;
+background-color: #fff;
+min-width: 171px;
+z-index: 1;
+max-height: 200px;
+overflow: auto;
+}
+.dropdown-content p {
+margin: 0;
+padding: 8px 0;
+padding-left: 10px;
+font-size: 13px;
+text-transform: none;
+text-align: left;
+}
+.dropdown-content p:hover {
+background-color: #0f2266;
+color: #fff;
+}
+.dropDownButton {
+border: 1px solid #000;
+position: absolute;
+top: 15px;
+right: 15px;
+margin-top: 3px;
+width: 0px;
+height: 0px;
+border-style: solid;
+border-width: 8px 7.5px 0 7.5px;
+border-color: #414141 transparent;
+}
+/* Endregion */
+/* Region Scoreboard Kit Icons */
+#squadMates.isDead {
+color: #4a4a4a;
+}
+#squadMates.isDead:hover {
+color: #000;
+}
+#name1,
+.ID_M_RECON.isDead #name1 {
+background-size: 38px 38px;
+background-repeat: no-repeat;
+}
+#localPlayerScoreboard.isDead #name1,
+#biaPinnedRow.isDead #name1 {
+background-image: url(/images/Dead-Black.png) !important;
+}
+#squadMates.isDead #name1 {
+background-image: none !important;
+}
+.isDead #name1 {
+background-image: none !important;
+}
+.isDead:hover #name1,
+#squadMates.isDead:hover #name1 {
+background-image: url(/images/Dead-Black.png) !important;
+}
+#localPlayerScoreboard.ID_M_ASSAULT #name1,
+#biaPinnedRow.ID_M_ASSAULT #name1 {
+background-image: url(/images/Assault-Black.png);
+}
+#squadMates.ID_M_ASSAULT #name1 {
+background-image: url(/images/Assault-White-Squad.png);
+}
+.ID_M_ASSAULT #name1 {
+background-image: url(/images/Assault-White.png);
+}
+.ID_M_ASSAULT:hover #name1,
+#squadMates.ID_M_ASSAULT:hover #name1 {
+background-image: url(/images/Assault-Black.png);
+}
+#localPlayerScoreboard.ID_M_ENGINEER #name1,
+#biaPinnedRow.ID_M_ENGINEER #name1 {
+background-image: url(/images/Engineer-Black.png);
+}
+#squadMates.ID_M_ENGINEER #name1 {
+background-image: url(/images/Engineer-White-Squad.png);
+}
+.ID_M_ENGINEER #name1 {
+background-image: url(/images/Engineer-White.png);
+}
+.ID_M_ENGINEER:hover #name1,
+#squadMates.ID_M_ENGINEER:hover #name1 {
+background-image: url(/images/Engineer-Black.png);
+}
+#localPlayerScoreboard.ID_M_SUPPORT #name1,
+#biaPinnedRow.ID_M_SUPPORT #name1 {
+background-image: url(/images/Support-Black.png);
+}
+#squadMates.ID_M_SUPPORT #name1 {
+background-image: url(/images/Support-White-Squad.png);
+}
+.ID_M_SUPPORT #name1 {
+background-image: url(/images/Support-White.png);
+}
+.ID_M_SUPPORT:hover #name1,
+#squadMates.ID_M_SUPPORT:hover #name1 {
+background-image: url(/images/Support-Black.png);
+}
+#localPlayerScoreboard.ID_M_RECON #name1,
+#biaPinnedRow.ID_M_RECON #name1 {
+background-image: url(/images/Recon-Black.png);
+}
+#squadMates.ID_M_RECON #name1 {
+background-image: url(/images/Recon-White-Squad.png);
+}
+.ID_M_RECON #name1 {
+background-image: url(/images/Recon-White.png);
+background-size: 45px 45px;
+}
+.ID_M_RECON:hover #name1,
+#squadMates.ID_M_RECON:hover #name1 {
+background-image: url(/images/Recon-Black.png);
+}
+/* Endregion */
+/* Region Popup elements */
+#moveReason,
+#killReason,
+#kickReason,
+#tbanReason,
+#tbanDuration,
+#banReason {
+padding: 10px;
+margin-top: 20px;
+}
+#popupelements {
+margin: 0;
+width: 100%;
+position: absolute;
+top: 50%;
+transform: translateY(-50%);
+}
+/* Endregion */
+/* Region Local Ping Top Left */
+#showLocalPing {
+position: absolute;
+top: 0;
+left: 0;
+width: auto;
+height: 12px;
+background-color: #0000002e;
+padding: 0 5px;
+display: none;
+}
+#showLocalPing p {
+padding: 0;
+margin: 0;
+color: #ffffffb8;
+font-size: 10px;
+line-height: 9px;
+text-align: center;
+}
+#showLocalPing p span {
+color: #1ec419;
+}
+/* Endregion */
+/* Region legacy mouse/fov inputs */
+#mouseSensitivity {
+border: 1px solid #000;
+width: 260px;
+height: 30px;
+padding: 0 15px;
+}
+#defaultIronSightsLookSpeedMultiplier,
+#x2_0xZoomLookSpeedMultiplier,
+#x3_4xZoomLookSpeedMultiplier,
+#x4_0xZoomLookSpeedMultiplier,
+#x6_0xZoomLookSpeedMultiplier,
+#x7_0xZoomLookSpeedMultiplier,
+#x8_0xZoomLookSpeedMultiplier,
+#x10_0xZoomLookSpeedMultiplier,
+#x12_0xZoomLookSpeedMultiplier,
+#x20xZoomLookSpeedMultiplier,
+#defaultBaseFieldOfView,
+#defaultIronSightsFieldOfView,
+#x2_0xZoomFieldOfView,
+#x3_4xZoomFieldOfView,
+#x4_0xZoomFieldOfView,
+#x6_0xZoomFieldOfView,
+#x7_0xZoomFieldOfView,
+#x8_0xZoomFieldOfView,
+#x10_0xZoomFieldOfView,
+#x12_0xZoomFieldOfView,
+#x20xZoomFieldOfView {
+border: 1px solid #000;
+width: 260px;
+height: 30px;
+padding: 0 15px;
+margin-bottom: 15px;
+}
+#labelFirstMarginTop {
+margin-top: 15px;
+}
+#checkBoxSwitches {
+margin-top: 50px;
+width: 200px;
+text-align: left;
+margin-left: 110px;
+}
+/* Endregion */
+/* Region Close X for popup */
+#close {
+position: absolute;
+right: 0px;
+top: 0px;
+width: 34px;
+height: 34px;
+opacity: 0.8;
+}
+#close:hover {
+opacity: 1;
+}
+#close:before,
+#close:after {
+position: absolute;
+left: 16px;
+content: " ";
+height: 35px;
+width: 2px;
+background-color: #333;
+}
+#close:before {
+transform: rotate(45deg);
+}
+#close:after {
+transform: rotate(-45deg);
+}
+/* Endregion */
+/* Region AdminPanel PopUp OLD (display:none is load-bearing: the markup still exists hidden) */
+#adminpanelpopup {
+display: none;
+position: absolute;
+width: 1074px;
+height: 478px;
+background-color: #000;
+}
+#adminpanelheader {
+height: 50px;
+background: linear-gradient(
+rgba(255, 156, 55, 0.96),
+rgba(181, 109, 35, 0.96)
+);
+}
+#generalSettings,
+#mapSettings {
+padding-top: 10px;
+padding-bottom: 10px;
+}
+#generalSettings:hover,
+#mapSettings:hover {
+background: linear-gradient(rgba(245, 124, 0, 0.96), rgba(179, 91, 0, 0.96));
+}
+#generalSettings span,
+#mapSettings span {
+margin: auto;
+line-height: 30px;
+padding: 15px;
+}
+#adminpanelbody {
+padding: 15px;
+overflow-y: auto;
+height: 398px;
+}
+#generalsettingsElement {
+margin-right: 20px;
+margin-bottom: 15px;
+}
+#adminpanelbody label {
+margin-left: 0;
+margin-bottom: 0;
+margin-right: 15px;
+text-transform: uppercase;
+}
+#serverName,
+#serverDescription,
+#serverMessage,
+#gamePassword {
+padding: 10px;
+width: 215px;
+}
+#maxPlayers,
+#teamKillCountForKick,
+#teamKillValueForKick,
+#teamKillValueIncrease,
+#teamKillValueDecrease,
+#teamKillKicksForBan,
+#idleTimeout,
+#idleBanRounds,
+#roundStartPlayerCount,
+#roundRestartPlayerCount,
+#roundLockdownCountdown,
+#vehicleSpawnDelay,
+#soldierHealth,
+#playerRespawnTime,
+#playerManDownTime,
+#bulletDamage,
+#tickets,
+#gunmasterWeaponsPreset,
+#suppressionMultiplier,
+#timeScale,
+#squadSize,
+#serverBannerURL {
+padding: 0;
+width: 150px;
+}
+#lineBreak {
+width: 100%;
+margin: 0;
+}
+#adminpanelheader #close {
+right: 0px;
+top: 0px;
+width: 48px;
+height: 48px;
+opacity: 0.8;
+}
+#adminpanelheader #close:hover {
+opacity: 1;
+}
+#adminpanelheader #close:before,
+#adminpanelheader #close:after {
+left: 24px;
+height: 49px;
+}
+/* Endregion */
+/* Region MapLists */
+#mapListField {
+width: 500px;
+height: 315px;
+overflow: auto;
+}
+#mapListConfiguration,
+#modListConfiguration {
+display: none;
+}
+#modListConfiguration p {
+padding-left: 15px;
+}
+.mapListFieldElementMap,
+.mapRotationFieldElementMap {
+width: 46%;
+padding-left: 15px;
+}
+.mapListFieldElementGameMode,
+.mapRotationFieldElementGameMode {
+width: 50%;
+text-align: right;
+height: 28px;
+}
+/* Endregion */
+/* Region top tabbar */
+#headertabs {
+display: none;
+position: absolute;
+height: 30px;
+margin-top: -50px;
+background-color: #fff;
+width: 1074px;
+}
+#headertabs div {
+width: 33.33333333%;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-shadow: 0px 0px 10px #6ed7ff;
+}
+#headertabs .active,
+#headertabs .active:hover {
+background: linear-gradient(#ffffff, #909090d1);
+color: #000;
+text-shadow: 0px 0px 0px #0000;
+}
+#headertabs div:hover {
+background: linear-gradient(rgba(64, 84, 96, 0.82), rgb(62, 82, 94));
+color: #fff;
+text-shadow: 0px 0px 10px #6ed7ff;
+}
+#headertabs div p {
+text-align: center;
+text-transform: uppercase;
+font-size: 25px;
+margin: 0;
+line-height: 27px;
+padding-bottom: 3px;
+}
+/* Endregion */
+/* Region ServerInfo */
+#serverInfo {
+display: none;
+width: 1074px;
+}
+#serverInfoColumn1 {
+width: 559px;
+height: 444px;
+margin-right: 2px;
+background-color: #0000;
+}
+#serverInfoColumn2 {
+width: 512px;
+height: 444px;
+margin-left: 1px;
+background-color: #0000;
+}
+#serverNameDescrContainerHeader {
+height: 30px;
+background: linear-gradient(#296fa4, #4b7da2ad) !important;
+color: #fff;
+font-size: 18px;
+padding-left: 12px;
+line-height: 30px;
+}
+#serverNameDescrContainerHeader p {
+margin: 0;
+}
+#serverNameDescrContainerBody p {
+margin: 0;
+padding-top: 5px;
+line-height: 25px;
+}
+#serverNameDescrContainerBody {
+height: 98px;
+margin-bottom: 1px;
+background: linear-gradient(rgba(2, 3, 4, 0.86), rgba(35, 46, 53, 0.85));
+color: #fff;
+padding-left: 15px;
+line-height: 30px;
+}
+#serverInfo p,
+#clientSettings p,
+#serverSetupSettings p,
+#manageModSettings p {
+margin: 0;
+}
+#serverInfoMapHeader,
+#serverInfoModeHeader,
+#serverInfoPlayerCountHeader,
+#serverInfoSpectatorCountHeader,
+#serverInfoPlayerPingHeader,
+#serverInfoPresetHeader,
+#serverInfoRegionHeader,
+#serverInfoOwnerHeader {
+height: 24px;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+padding-left: 8px;
+line-height: 20px;
+font-size: 20px;
+}
+#serverInfoPresetConfigurationHeader,
+#serverInfoMapRotationHeader,
+#serverInfoPlayersTopHeader {
+height: 24px;
+background: linear-gradient(#296fa4, #4b7da2ad) !important;
+color: #fff;
+padding-left: 12px;
+line-height: 22px;
+font-size: 17px;
+}
+#serverInfoColumn1innerContainerLeft {
+width: 49.5%;
+text-transform: uppercase;
+margin-right: 2px;
+}
+#serverInfoColumn1innerContainerRight {
+width: 49.5%;
+text-transform: uppercase;
+margin-left: 1px;
+}
+#serverInfoMapImg {
+background-image: url(fb://UI/Art/Menu/LevelThumbs/MP01_thumb);
+background-size: 100% 100%;
+width: 294px;
+height: 121px;
+margin-left: -8px;
+margin-right: -8px;
+margin-bottom: 8px;
+margin-top: 1px;
+}
+#serverInfoModeImg {
+background: url("fb://UI/Art/GameMode/gm_tdm");
+background-size: cover;
+width: 400px;
+height: 129px;
+margin-top: 1px;
+}
+#serverInfoPlayerCount,
+#serverInfoPlayerPing,
+#serverInfoSpectatorCount,
+#serverInfoPreset {
+margin-bottom: 3px;
+}
+#serverInfoMap > p,
+#serverInfoMode > p,
+#serverInfoPlayerCount > p,
+#serverInfoSpectatorCount > p,
+#serverInfoPlayerPing > p,
+#serverInfoPreset > p,
+#serverInfoRegion > p,
+#serverInfoOwner > p {
+height: 24px;
+background: linear-gradient(rgba(2, 3, 4, 0.86), rgba(35, 46, 53, 0.85));
+color: #fff;
+padding-left: 8px;
+line-height: 23px;
+}
+#serverInfoMapRotation > p,
+#serverInfoPlayersTop > p,
+#serverInfoPresetConfigurationBody {
+height: 24px;
+background: linear-gradient(rgba(2, 3, 4, 0.86), rgba(35, 46, 53, 0.85));
+color: #fff;
+padding-left: 14px;
+line-height: 23px;
+}
+#serverInfoMapRotationBody:hover,
+#serverInfoPlayersTop > p:hover,
+#serverInfoPresetConfigurationBody:hover {
+background: linear-gradient(rgba(43, 59, 75, 0.86), rgba(72, 93, 106, 0.85));
+color: #fff;
+}
+#serverInfoOwner > p {
+text-transform: none;
+}
+#serverInfoBannerImg {
+height: 128px;
+margin-bottom: 1px;
+background-image: url("fb://UI/Static/ServerBanner/BFServerBanner");
+}
+#serverInfoBannerImgSrc {
+height: 128px;
+background-image: url("fb://UI/Static/ServerBanner/BFServerBanner");
+}
+#serverInfoColumn2innerContainerLeft,
+#serverInfoColumn2innerContainerRight {
+width: calc(100% / 3);
+}
+#serverInfoColumn2innerContainerMiddle {
+width: 32.6%;
+margin-left: 2px;
+margin-right: 2px;
+}
+#serverInfoColumn2innerContainer {
+height: 48px;
+text-transform: uppercase;
+}
+#serverInfoConfigurationElement,
+.mapListFieldElement,
+.mapRotationFieldElement {
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-transform: uppercase;
+height: 28px;
+line-height: 28px;
+}
+#serverInfoConfigurationElement:hover,
+.mapListFieldElement:hover,
+.mapRotationFieldElement:hover {
+background: linear-gradient(#364d5cd1, #30424d);
+}
+#serverInfoConfigurationElement .serverInfoConfigurationElementLeft {
+width: 60%;
+}
+#serverInfoConfigurationElement .serverInfoConfigurationElementRight {
+width: 40%;
+text-align: right;
+}
+.serverInfoConfigurationElementLeft > p {
+padding-left: 15px;
+}
+.serverInfoConfigurationElementRight > p {
+padding-right: 15px;
+}
+.serverInfoConfigurationElementVeniceUnleashed {
+padding-left: 15px;
+background: linear-gradient(#505050, #646464ad);
+color: #000;
+font-weight: 900;
+text-transform: uppercase;
+height: 30px;
+line-height: 30px;
+}
+#serverInfoConfiguration,
+#mapListConfiguration,
+#modListConfiguration {
+height: 280px;
+overflow: auto;
+}
+#currentMap,
+#nextMap,
+#currentMap2,
+#nextMap2 {
+width: 25px;
+height: 32px;
+margin-right: -2px;
+margin-top: -2px;
+margin-left: 7px;
+}
+#currentMap3,
+#nextMap3 {
+width: 25px;
+height: 32px;
+margin-right: 7px;
+margin-top: -2px;
+margin-left: -2px;
+}
+#serverInfoMapRotationBody {
+height: 24px;
+background: linear-gradient(rgba(2, 3, 4, 0.86), rgba(35, 46, 53, 0.85));
+color: #fff;
+line-height: 23px;
+width: inherit;
+overflow: hidden;
+text-overflow: clip;
+white-space: nowrap;
+padding-left: 14px;
+padding-right: 14px;
+}
+.slide-left:hover span {
+animation: slide-left 5s;
+}
+#serverInfoMapRotationBody > p {
+overflow: hidden;
+text-overflow: clip;
+white-space: nowrap;
+}
+@keyframes slide-left {
+from {
+margin-left: 0%;
+width: 100%;
+}
+to {
+margin-left: -27%;
+width: 100%;
+}
+}
+.textMove {
+text-overflow: clip;
+white-space: nowrap;
+overflow: hidden;
+}
+/* Endregion */
+/* Region Client Setting Top Bar */
+#clientHeadertabs {
+height: 30px;
+background-color: #fff;
+width: 75%;
+}
+#manageModHeadertabs {
+height: 30px;
+background-color: #fff;
+width: calc(1074px * 0.25);
+margin: 25px 0;
+}
+#clientHeadertabs div,
+#manageModHeadertabs div {
+width: 33.334%;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-shadow: 0px 0px 10px #6ed7ff;
+}
+#manageModHeadertabs div {
+width: 100%;
+}
+#clientHeadertabs .active,
+#clientHeadertabs .active:hover,
+#manageModHeadertabs .active,
+#manageModHeadertabs .active:hover {
+background: linear-gradient(#ffffff, #909090d1);
+color: #000;
+text-shadow: 0px 0px 0px #0000;
+}
+#clientHeadertabs div:hover,
+#manageModHeadertabs div:hover {
+background: linear-gradient(rgba(64, 84, 96, 0.82), rgb(62, 82, 94));
+color: #fff;
+text-shadow: 0px 0px 10px #6ed7ff;
+}
+#clientHeadertabs div p,
+#manageModHeadertabs div p {
+text-align: center;
+text-transform: uppercase;
+font-size: 25px;
+margin: 0;
+line-height: 27px;
+padding-bottom: 3px;
+}
+/* Endregion */
+/* Region Client Settings */
+#generalClientSettings,
+#mouseSensitivtyClientSettings,
+#fovClientSettings,
+#manageModSettings {
+margin-top: 25px;
+width: 590px;
+}
+#mouseSensitivtyClientSettings,
+#fovClientSettings {
+display: none;
+}
+.generalClientSettingsElement,
+#generalModSettingsElement {
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-transform: uppercase;
+height: 28px;
+line-height: 28px;
+margin-bottom: 2px;
+}
+.generalClientSettingsElement:hover,
+#generalModSettingsElement:hover {
+background: linear-gradient(#364d5cd1, #30424d);
+}
+.generalClientSettingsElement .generalClientSettingsElementLeft,
+#generalModSettingsElement .generalModSettingsElementLeft {
+width: 60%;
+}
+.generalClientSettingsElement .generalClientSettingsElementRight,
+#generalModSettingsElement .generalModSettingsElementRight {
+width: 40%;
+text-align: right;
+}
+.generalClientSettingsElementLeft > p,
+.generalModSettingsElementLeft > p {
+padding-left: 15px;
+}
+.generalClientSettingsElementRight > p,
+.generalModSettingsElementRight > p {
+padding-right: 15px;
+}
+.arrow {
+border: solid #ffffff;
+border-width: 0 3px 3px 0;
+padding: 5px;
+margin-top: 7px;
+}
+.right {
+transform: rotate(-45deg);
+margin-left: 5px;
+}
+.left {
+transform: rotate(135deg);
+margin-right: 5px;
+}
+.generalClientSettingsElementRight span,
+.generalModSettingsElementRight span {
+text-align: center;
+width: 175px;
+}
+.generalClientSettingsElementRight span input,
+.generalModSettingsElementRight span input {
+background: none;
+border: none;
+color: #fff;
+font-family: bffont;
+font-size: 16px;
+text-align: center;
+width: inherit;
+}
+.buttons {
+position: absolute;
+bottom: calc(50vh - 280px);
+}
+#defaultVoipVolumeSettingsElement,
+#playerVoipLevelSettingsElement {
+display: none;
+}
+.closeTab,
+.resetMouseSensitivityMultipliers,
+.applyMultipliers,
+.resetFov,
+.resetAndSave {
+height: 34px;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-align: center;
+line-height: 34px;
+text-transform: uppercase;
+margin-right: 15px;
+}
+.closeTab:hover,
+.resetMouseSensitivityMultipliers:hover,
+.applyMultipliers:hover,
+.resetFov:hover,
+.resetAndSave:hover,
+#serverSetup:hover,
+#mapRotationSetup:hover,
+.mapRotationButtons:hover,
+.serverSetupButtons:hover,
+.serverSetupManageButtons:hover {
+background: linear-gradient(#364d5cd1, #30424d);
+}
+.closeTab,
+.applyMultipliers,
+.resetFov {
+width: 100px;
+}
+.resetMouseSensitivityMultipliers {
+width: 200px;
+}
+.resetAndSave {
+width: 150px;
+}
+#serverSetup,
+#mapRotationSetup {
+height: 34px;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-align: center;
+line-height: 34px;
+text-transform: uppercase;
+margin-top: 15px;
+padding-left: 15px;
+padding-right: 15px;
+margin-left: 15px;
+display: none;
+}
+/* Endregion */
+/* Region Admin Map Rotation and serverSetup and ModSettings */
+#mapRotationTab,
+#serverSetupTab {
+display: none;
+}
+#mapRotationConfiguration {
+height: 252px;
+overflow: auto;
+}
+#mapRotationSettings,
+#serverSetupSettings {
+display: none;
+padding-top: 40px;
+}
+#manageModSettings {
+display: none;
+}
+.mapRotationHeader {
+height: 30px;
+background: linear-gradient(#296fa4, #4b7da2ad) !important;
+color: #fff;
+font-size: 18px;
+line-height: 30px;
+}
+.mapRotationHeader p {
+text-transform: uppercase;
+padding-left: 12px;
+margin: 0;
+}
+.mapRotationLeft,
+.mapRotationRight {
+width: 49%;
+display: flex;
+flex-direction: column;
+align-items: stretch;
+}
+.serverSetupLeft {
+width: 55%;
+}
+.serverSetupRight {
+width: 38%;
+}
+.mapRotationLeft,
+.serverSetupLeft {
+margin-right: 4px;
+}
+.mapRotationRight,
+.serverSetupRight {
+margin-left: 4px;
+}
+.currentAndNextMap {
+height: 28px;
+background: linear-gradient(rgba(2, 3, 4, 0.68), rgba(35, 46, 53, 0.65));
+color: #fff;
+padding-left: 8px;
+line-height: 28px;
+text-transform: uppercase;
+margin-bottom: 8px;
+}
+.mapRotationButtons {
+height: 34px;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-align: center;
+line-height: 34px;
+text-transform: uppercase;
+margin-top: 8px;
+margin-left: 0;
+padding-left: 15px;
+padding-right: 15px;
+align-self: flex-end;
+min-width: 120px;
+}
+.mapRotationButtons p {
+margin: 0;
+}
+/* Endregion */
+/* Region ServerBanner Loading Screen */
+#bannerContainer {
+position: absolute;
+width: 512px;
+height: 262px;
+left: 96px;
+top: 255px;
+}
+#bannerHeader p {
+margin: 0;
+line-height: 30px;
+font-size: 18px;
+padding-left: 12px;
+color: #fff;
+}
+#bannerDescription p {
+margin: 0;
+line-height: 16px;
+font-size: 16px;
+padding: 8px 12px;
+letter-spacing: 0.23px;
+}
+#bannerHeader {
+height: 30px;
+background: linear-gradient(#296fa4, #4b7da2ad) !important;
+}
+#bannerImg,
+#bannerImgSrc {
+height: 128px;
+background-image: url(fb://UI/Static/ServerBanner/BFServerBanner);
+}
+#bannerDescription {
+background-color: #0000005c;
+height: 105px;
+}
+/* Endregion */
+/* Region Server Setup */
+#serverSetupNameDescEtc {
+margin-top: 4px;
+width: 100%;
+background-color: rgba(0, 0, 0, 0.44);
+padding: 15px 0 10px 0;
+}
+.serverSetupNameDescEtcSetting {
+padding: 0 20px 12px 20px;
+}
+.serverSetupNameDescEtcHeader {
+text-transform: uppercase;
+color: #fff;
+font-size: 18px;
+margin-bottom: 3px;
+}
+.serverSetupNameDescEtcBody input {
+width: 92%;
+border: none;
+padding: 4px 15px;
+font-size: 18px;
+font-family: bffont;
+font-weight: 600;
+}
+#serverSetupTextDescription {
+height: 222px;
+}
+.serverSetupButtons {
+height: 34px;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-align: center;
+line-height: 34px;
+text-transform: uppercase;
+margin-top: 36px;
+padding-left: 15px;
+padding-right: 15px;
+margin-left: 15px;
+}
+.serverSetupManageButtons {
+height: 34px;
+background: linear-gradient(#263239d1, #27343c);
+color: #fff;
+text-align: left;
+line-height: 34px;
+text-transform: uppercase;
+margin-top: 5px;
+padding-left: 15px;
+padding-right: 15px;
+margin-left: 15px;
+width: 250px;
+}
+.tempHide {
+display: none;
+}
+.serverSetupButtons p,
+.serverSetupManageButtons p {
+margin: 0;
+}
+#serverSetupTextDescription {
+padding: 0 15px;
+color: #fff;
+font-size: 18px;
+text-shadow: 0px 0px 10px #79d4f8;
+}
+/* Endregion */
+/* Region Manage Presets */
+#managePresetsSettings {
+display: none;
+}
+.managePresetsSettingsLeft {
+width: 55%;
+}
+.presetsConfiguration {
+height: 392px;
+overflow: auto;
+}
+.managePresetsSettingsLeft p {
+margin: 0;
+}
+#presetHardcore,
+#presetInfantry,
+#presetHardcoreNoMap,
+#presetCustom {
+display: none;
+}
+.presetsConfiguration .generalClientSettingsElement {
+margin-bottom: 0 !important;
+}
+/* Endregion */

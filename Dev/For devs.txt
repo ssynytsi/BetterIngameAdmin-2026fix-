@@ -1,0 +1,3 @@
+For devs: **Logging / verification system** — `[BIA][INFO][TAG] message`, level set by `mod.db` `log_level`, or server console "bia.loglevel 1-6". `bia.verify` dumps a snapshot.
+
+If you change anything under `WebUI/`, rebuild it (CMD): vuicc.exe WebUI ui.vuic

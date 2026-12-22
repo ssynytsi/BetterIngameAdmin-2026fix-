@@ -1,13 +1,5 @@
--- End-of-round screen timing (merged from the "end of round time" mod).
--- Runs on server AND client (ext/Shared). Server BiaManager picks a profile
--- (Instavote / Regular) right before it calls mapList.endRound.
---
--- Changes vs the original mod:
---  * keeps references to the loaded instances and re-applies new values to
---    them immediately, so a profile switch mid-round can take effect without
---    waiting for the next level load (the original only applied at load).
---  * the NetEvent is only subscribed on the CLIENT. The original also
---    subscribed it on the server, so any client could change server timing.
+-- End-of-round screen timing (merged from the "end of round time" mod). Runs on
+-- server AND client; BiaManager picks the profile right before mapList.endRound.  cc:eor-module
 
 local s_Menu, s_Msg, s_Board = 15, 4, 4
 local s_Inst = nil

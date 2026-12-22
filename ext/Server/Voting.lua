@@ -7,7 +7,26 @@ local m_ModSettings = require('ModSettings')
 local m_GameAdmin = require('GameAdmin')
 ---@type ServerOwner
 local m_ServerOwner = require('ServerOwner')
+---@type BiaManager
+local m_BiaManager = require('BiaManager')
 
+-- Below this many real players, vote kick / ban / surrender are all disabled.
+-- Map votes are not affected by this limit.
+local MIN_REAL_PLAYERS_FOR_PUNISH = 4
+
+-- Counts real players only; delegated to BiaManager's roster (account authentication, not the BOT_ prefix).
+-- p_TeamId nil counts the whole server, otherwise only that team.
+local function CountRealPlayers(p_TeamId)
+	local s_Count = 0
+	for _, l_Player in pairs(PlayerManager:GetPlayers()) do
+		if m_BiaManager:IsRealPlayer(l_Player) then
+			if p_TeamId == nil or l_Player.teamId == p_TeamId then
+				s_Count = s_Count + 1
+			end
+		end
+	end
+	return s_Count
+end
 function Voting:__init()
 	self.m_VoteInProgress = false
 	self.m_TypeOfVote = ""
@@ -23,6 +42,7 @@ function Voting:__init()
 
 	self.m_CooldownIsRunning = false
 	self.m_CumulatedCooldownTime = 0
+	self.m_RealPlayers = {}
 
 	-- use reservedSlotsList for admin protection as soon as this get implemented
 	NetEvents:Subscribe('VotekickPlayer', self, self.OnVotekickPlayer)
@@ -52,16 +72,16 @@ function Voting:OnEngineUpdate(p_DeltaTime, p_SimulationDeltaTime)
 end
 
 function Voting:EndVote()
-	if self.m_PlayersVotedYesCount > self.m_PlayersVotedNoCount and self.m_PlayersVotedYesCount >= 4 then
-		if (self.m_PlayersVotedYesCount + self.m_PlayersVotedNoCount) >= (TeamSquadManager:GetTeamPlayerCount(TeamId.Team1) * m_ModSettings:GetVotingParticipationNeeded() / 100) and self.m_TypeOfVote == "surrenderUS" then
+	if self.m_PlayersVotedYesCount > self.m_PlayersVotedNoCount  then
+		if (self.m_PlayersVotedYesCount + self.m_PlayersVotedNoCount) >= (CountRealPlayers(TeamId.Team1) * m_ModSettings:GetVotingParticipationNeeded() / 100) and self.m_TypeOfVote == "surrenderUS" then
 			local s_Args = {"2"}
 			RCON:SendCommand('mapList.endround', s_Args)
 			print("VOTE SURRENDER: Success - The US team surrenders. RESULT - YES: " .. self.m_PlayersVotedYesCount .. " Players | NO: " .. self.m_PlayersVotedNoCount .. " Players.")
-		elseif (self.m_PlayersVotedYesCount + self.m_PlayersVotedNoCount) >= (TeamSquadManager:GetTeamPlayerCount(TeamId.Team2) * m_ModSettings:GetVotingParticipationNeeded() / 100) and self.m_TypeOfVote == "surrenderRU" then
+		elseif (self.m_PlayersVotedYesCount + self.m_PlayersVotedNoCount) >= (CountRealPlayers(TeamId.Team2) * m_ModSettings:GetVotingParticipationNeeded() / 100) and self.m_TypeOfVote == "surrenderRU" then
 			local s_Args = {"1"}
 			RCON:SendCommand('mapList.endround', s_Args)
 			print("VOTE SURRENDER: Success - The RU team surrenders. RESULT - YES: " .. self.m_PlayersVotedYesCount .. " Players | NO: " .. self.m_PlayersVotedNoCount .. " Players.")
-		elseif (self.m_PlayersVotedYesCount + self.m_PlayersVotedNoCount) >= (PlayerManager:GetPlayerCount() * m_ModSettings:GetVotingParticipationNeeded() / 100) then
+		elseif (self.m_PlayersVotedYesCount + self.m_PlayersVotedNoCount) >= (CountRealPlayers(nil) * m_ModSettings:GetVotingParticipationNeeded() / 100) then
 			if (self.m_TypeOfVote == "votekick" or self.m_TypeOfVote == "voteban") and self.m_PlayerToVote ~= nil then
 				local votedPlayer = PlayerManager:GetPlayerByName(self.m_PlayerToVote)
 
@@ -109,6 +129,18 @@ function Voting:EndVote()
 end
 
 function Voting:OnVotekickPlayer(p_Player, p_VotekickPlayer)
+	if not m_BiaManager:IsRealPlayer(p_Player) or type(p_VotekickPlayer) ~= 'string' then
+		return
+	end
+
+	if CountRealPlayers(nil) < MIN_REAL_PLAYERS_FOR_PUNISH then
+		local s_Args = {}
+		s_Args[1] = "Server too small."
+		s_Args[2] = "This server needs at least " .. MIN_REAL_PLAYERS_FOR_PUNISH .. " real players to use vote kick / ban / surrender."
+		NetEvents:SendTo('PopupResponse', p_Player, s_Args)
+		return
+	end
+
 	if self.m_CooldownIsRunning == true then
 		local s_Args = {}
 		s_Args[1] = "Cooldown is running."
@@ -180,10 +212,21 @@ function Voting:OnVotekickPlayer(p_Player, p_VotekickPlayer)
 end
 
 function Voting:OnVotebanPlayer(p_Player, p_VotebanPlayer)
+	if not m_BiaManager:IsRealPlayer(p_Player) or type(p_VotebanPlayer) ~= 'string' then
+		return
+	end
+
+	if CountRealPlayers(nil) < MIN_REAL_PLAYERS_FOR_PUNISH then
+		local s_Args = {}
+		s_Args[1] = "Server too small."
+		s_Args[2] = "This server needs at least " .. MIN_REAL_PLAYERS_FOR_PUNISH .. " real players to use vote kick / ban / surrender."
+		NetEvents:SendTo('PopupResponse', p_Player, s_Args)
+		return
+	end
 	if self.m_CooldownIsRunning == true then
 		local s_Args = {}
 		s_Args[1] = "Cooldown is running."
-		s_Args[2] = "Please wait ".. m_ModSettings:GetCooldownBetweenVotes() - self.m_CumulatedCooldownTime .." seconds and try again."
+		s_Args[2] = "Please wait ".. math.floor(m_ModSettings:GetCooldownBetweenVotes() - self.m_CumulatedCooldownTime) .." seconds and try again."
 		NetEvents:SendTo('PopupResponse', p_Player, s_Args)
 		return
 	end
@@ -250,10 +293,20 @@ function Voting:OnVotebanPlayer(p_Player, p_VotebanPlayer)
 end
 
 function Voting:OnSurrender(p_Player)
+	if not m_BiaManager:IsRealPlayer(p_Player) then
+		return
+	end
+	if CountRealPlayers(nil) < MIN_REAL_PLAYERS_FOR_PUNISH then
+		local s_Args = {}
+		s_Args[1] = "Server too small."
+		s_Args[2] = "This server needs at least " .. MIN_REAL_PLAYERS_FOR_PUNISH .. " real players to use vote kick / ban / surrender."
+		NetEvents:SendTo('PopupResponse', p_Player, s_Args)
+		return
+	end
 	if self.m_CooldownIsRunning == true then
 		local s_Args = {}
 		s_Args[1] = "Cooldown is running."
-		s_Args[2] = "Please wait ".. m_ModSettings:GetCooldownBetweenVotes() - self.m_CumulatedCooldownTime .." seconds and try again."
+		s_Args[2] = "Please wait ".. math.floor(m_ModSettings:GetCooldownBetweenVotes() - self.m_CumulatedCooldownTime) .." seconds and try again."
 		NetEvents:SendTo('PopupResponse', p_Player, s_Args)
 		return
 	end
@@ -270,6 +323,9 @@ function Voting:OnSurrender(p_Player)
 		end
 
 		if self.m_PlayerStartedVoteCounter[p_Player.name] < m_ModSettings:GetMaxVotingStartsPerPlayer() then
+			-- (this counter was never incremented for surrenders, so the
+			-- per-player limit never applied to them)
+			self.m_PlayerStartedVoteCounter[p_Player.name] = self.m_PlayerStartedVoteCounter[p_Player.name] + 1
 			NetEvents:Broadcast('Start:Surrender', self.m_TypeOfVote)
 			table.insert(self.m_PlayersVotedYes, p_Player.name)
 			self.m_PlayersVotedYesCount = self.m_PlayersVotedYesCount + 1
@@ -294,7 +350,30 @@ function Voting:OnSurrender(p_Player)
 	end
 end
 
+-- Who may vote in the running vote: real players only, and for a surrender
+-- only the surrendering team.
+function Voting:CanVote(p_Player)
+	if self.m_VoteInProgress ~= true or p_Player == nil or p_Player.name == nil then
+		return false
+	end
+
+	if not m_BiaManager:IsRealPlayer(p_Player) then
+		return false
+	end
+
+	if self.m_TypeOfVote == "surrenderUS" then
+		return p_Player.teamId == TeamId.Team1
+	elseif self.m_TypeOfVote == "surrenderRU" then
+		return p_Player.teamId == TeamId.Team2
+	end
+
+	return true
+end
+
 function Voting:OnCheckVoteYes(p_Player)
+	if not self:CanVote(p_Player) then
+		return
+	end
 	for i, l_PlayerName in pairs(self.m_PlayersVotedYes) do
 		if l_PlayerName == p_Player.name then
 			return
@@ -315,6 +394,9 @@ function Voting:OnCheckVoteYes(p_Player)
 end
 
 function Voting:OnCheckVoteNo(p_Player)
+	if not self:CanVote(p_Player) then
+		return
+	end
 	for i, l_PlayerName in pairs(self.m_PlayersVotedNo) do
 		if l_PlayerName == p_Player.name then
 			return

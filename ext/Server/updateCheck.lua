@@ -3,7 +3,7 @@
 
 
 -- Add current mod version
-local s_LocalModVersion = "0.3.3" --temp fix, waiting for API to get version from mod.json
+local s_LocalModVersion = "0.4.2" -- keep in step with mod.json
 
 -- Project URL
 local s_ProjectURL = "https://community.veniceunleashed.net/t/betteringameadmin-alpha/658"
@@ -39,19 +39,47 @@ local function GetCurrentVersion()
 	end
 end
 
-local function CheckVersion()
-	local s_CurrentVersion = GetCurrentVersion()
+-- "0.4.1" > "0.3.3": compare number by number
+local function CompareVersions(p_A, p_B)
+	local s_A, s_B = {}, {}
 
-	if s_CurrentVersion == nil then
-		print("Could not verify if this mod is out of date. You can check manually at " .. s_ProjectURL);
-		return true
-	elseif s_CurrentVersion ~= s_LocalModVersion then
-		error("This mod seems to be out of date! Please visit " .. s_ProjectURL .. " ");
-		return false
-	elseif s_CurrentVersion == s_LocalModVersion and s_ShowUptodateMsg then
-		print("This mod is up-to-date (version " .. s_CurrentVersion .. ")");
+	for l_N in tostring(p_A):gmatch('%d+') do s_A[#s_A + 1] = tonumber(l_N) end
+	for l_N in tostring(p_B):gmatch('%d+') do s_B[#s_B + 1] = tonumber(l_N) end
+
+	for i = 1, math.max(#s_A, #s_B) do
+		local s_X, s_Y = s_A[i] or 0, s_B[i] or 0
+
+		if s_X ~= s_Y then
+			return s_X < s_Y and -1 or 1
+		end
+	end
+
+	return 0
+end
+
+-- results print at every log level; outdated = warning, not error()  cc:update-check
+local function CheckVersion()
+	local s_Log = require('BiaLog')
+	local s_Ok, s_CurrentVersion = pcall(GetCurrentVersion)
+
+	if not s_Ok or s_CurrentVersion == nil then
+		s_Log:Always("[BIA] Could not verify if this mod is out of date. You can check manually at " .. s_ProjectURL)
 		return true
 	end
+
+	local s_Cmp = CompareVersions(s_LocalModVersion, s_CurrentVersion)
+
+	if s_Cmp < 0 then
+		s_Log:Always("[BIA] WARNING: this mod is out of date (" .. s_LocalModVersion .. ", latest " .. s_CurrentVersion .. "). Please visit " .. s_ProjectURL)
+		return false
+	elseif s_Cmp > 0 then
+		s_Log:Always("[BIA] This mod (" .. s_LocalModVersion .. ") is newer than the published version " .. s_CurrentVersion)
+		return true
+	elseif s_ShowUptodateMsg then
+		s_Log:Always("[BIA] This mod is up-to-date (version " .. s_CurrentVersion .. ")")
+	end
+
+	return true
 end
 
 return CheckVersion()

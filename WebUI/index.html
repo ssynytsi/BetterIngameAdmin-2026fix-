@@ -2,19 +2,53 @@
 <html id="overlay" lang="en">
 
 <head>
-	<meta charset="utf-8" />
-	<style>
-		@font-face {
-			font-family: "bffont";
-			src: url("bffont.ttf");
-		}
-		@font-face {
-			font-family: "biauni";
-			src: url("biauni.ttf");
-		}
-	</style>
-	<script type="text/javascript" src="script/script.js"></script>
-	<link rel="stylesheet" href="style/style.css">
+    <meta charset="utf-8" />
+    <style>
+        @font-face { font-family: "bffont"; src: url("bffont.ttf"); }
+        @font-face { font-family: "biauni"; src: url("biauni.ttf"); }
+    </style>
+
+    <!-- 1. language packs must load first: i18n.js reads these globals when it defines BIA_LANG_MAP -->
+    <script type="text/javascript" src="lang/en.js"></script>
+    <script type="text/javascript" src="lang/zh.js"></script>
+    <script type="text/javascript" src="lang/ru.js"></script>
+    <script type="text/javascript" src="lang/uk.js"></script>
+    <script type="text/javascript" src="lang/ja.js"></script>
+	<script type="text/javascript" src="script/i18n.js"></script>
+	<script type="text/javascript" src="script/utils.js"></script>
+	<script type="text/javascript" src="script/log.js"></script>
+    <script type="text/javascript" src="script/core.js"></script>
+	<script type="text/javascript" src="script/globals.js"></script>
+	<script type="text/javascript" src="script/scoreboard.js"></script>
+	<script type="text/javascript" src="script/popup.js"></script>
+	<script type="text/javascript" src="script/server.js"></script>
+	<script type="text/javascript" src="script/admin.js"></script>
+	<script type="text/javascript" src="script/clientsettings.js"></script>
+	<script type="text/javascript" src="script/serversetup.js"></script>
+	<script type="text/javascript" src="script/modsettings.js"></script>
+	<script type="text/javascript" src="script/ping.js"></script>
+	<script type="text/javascript" src="script/banner.js"></script>
+	<script type="text/javascript" src="script/topbar.js"></script>
+	<script type="text/javascript" src="script/mapqueue.js"></script>
+	<script type="text/javascript" src="script/features.js"></script>
+	<script type="text/javascript" src="script/tickets.js"></script>
+	<script type="text/javascript" src="script/kills.js"></script>
+	<script type="text/javascript" src="script/welcome.js"></script>
+	<script type="text/javascript" src="script/round.js"></script>
+    <script type="text/javascript" src="script/script.js"></script>
+    <!-- boot.js must stay LAST: it installs the cross-file hooks -->
+    <script type="text/javascript" src="script/boot.js"></script>
+	
+    <!-- CSS order matters (later files override earlier ones, same specificity):
+         1 style-core.css      original 0.3.x layout
+         2 style-gameface.css  Gameface workarounds (no grid/gap/sticky, flex fixes)
+         3 style-bia.css       BIA features (queue, lists, zoom bar, languages)
+         4 style-bia-v33.css   newest rules: EOR rows, plugins, v4.0 text size
+         Put new rules in the LAST file unless they belong to a feature block. -->
+    <link rel="stylesheet" href="style/style-core.css">
+    <link rel="stylesheet" href="style/style-gameface.css">
+    <link rel="stylesheet" href="style/style-bia.css">
+    <link rel="stylesheet" href="style/style-bia-v33.css">
 </head>
 
 <body>
@@ -466,7 +500,7 @@
 						<p>Show Ping</p>
 					</div>
 					<div class="generalClientSettingsElementRight">
-						<p><i class="arrow right" onclick="showOrHidePing()"></i><span id="showPing">No</span><i
+						<p><i class="arrow right" onclick="showOrHidePing()"></i><span id="showPing">Yes</span><i
 								class="arrow left" onclick="showOrHidePing()"></i></p>
 					</div>
 				</div>
@@ -481,11 +515,20 @@
 				</div>
 				<div class="generalClientSettingsElement">
 					<div class="generalClientSettingsElementLeft">
+						<p class="biaTipBtn" data-tip="BIA tips in the announcement line">Feature Tips</p>
+					</div>
+					<div class="generalClientSettingsElementRight">
+						<p><i class="arrow right" onclick="onOff('featureTips')"></i><span id="featureTips">On</span><i
+								class="arrow left" onclick="onOff('featureTips')"></i></p>
+					</div>
+				</div>
+				<div class="generalClientSettingsElement">
+					<div class="generalClientSettingsElementLeft">
 						<p>Default Minimap Size</p>
 					</div>
 					<div class="generalClientSettingsElementRight">
 						<p><i class="arrow right" onclick="toggleMinimapSize()"></i><span
-								id="defaultMinimapSize">Small</span><i class="arrow left"
+								id="defaultMinimapSize">Large</span><i class="arrow left"
 								onclick="toggleMinimapSize()"></i></p>
 					</div>
 				</div>
@@ -833,20 +876,16 @@
 				</div>
 				<div class="currentAndNextMap"><div class="mapMarker current" id="currentMap3"></div><span id="mapRotationCurrentMap"></span>
 				</div>
-				<div class="mapRotationHeader">
+				<!-- Restart / Next Round live in the Next Map header: always on screen,
+				     no extra rows at the bottom of the column (Back was removed: tabs do that) -->
+				<div class="mapRotationHeader" id="biaNextMapHeader">
 					<p>Next Map</p>
+					<div id="biaRotBtns" class="biaAdminOnly">
+						<div class="biaHdrBtn biaTipBtn" data-tip="Restart the current round (mapList.restartRound)" onclick="restart()">Restart</div>
+						<div class="biaHdrBtn biaTipBtn" data-tip="Load the next map now (uses the Map change method below)" onclick="nextRound()">Next Round</div>
+					</div>
 				</div>
 				<div class="currentAndNextMap"><div class="mapMarker next" id="nextMap3"></div><span id="mapRotationNextMap"></span></div>
-				<!--<div class="mapRotationButtons" onclick="endRoundPopUp()"><p>End Round</p></div>-->
-				<div class="mapRotationButtons biaAdminOnly" onclick="nextRound()">
-					<p>Next Round</p>
-				</div>
-				<div class="mapRotationButtons biaAdminOnly" onclick="restart()">
-					<p>Restart</p>
-				</div>
-				<div class="mapRotationButtons" onclick="showClientSettings()">
-					<p>Back</p>
-				</div>
 			</div>
 		</div>
 		<div id="serverSetupSettings">
@@ -860,16 +899,6 @@
 							<p><i class="arrow right" onclick="plusPreset()"></i><span
 									id="serverSetupCurrentPreset">Normal</span><i class="arrow left"
 									onclick="minusPreset()"></i></p>
-						</div>
-					</div>
-					<div class="generalClientSettingsElement">
-						<div class="generalClientSettingsElementLeft">
-							<p>Map Rotation</p>
-						</div>
-						<div class="generalClientSettingsElementRight">
-							<p><i class="arrow right" onclick="mapRotationPlus()"></i><span
-									id="serverSetupCurrentMapRotation">Startup</span><i class="arrow left"
-									onclick="mapRotationMinus()"></i></p>
 						</div>
 					</div>
 					<div class="generalClientSettingsElement">
@@ -931,6 +960,9 @@
 				</div>
 				<div class="serverSetupManageButtons" onclick="manageModSettings()">
 					<p>Manage Mod Settings</p>
+				</div>
+				<div class="serverSetupManageButtons biaAdminOnly" onclick="biaPluginsPage()">
+					<p>Extra Plugins</p>
 				</div>
 				<div class="serverSetupButtons" onclick="showClientSettings()">
 					<p>Back</p>
@@ -2240,13 +2272,161 @@
 				</div>
 			</div>
 		</div>
-		<div id="manageModSettings">
-			<div id="manageModHeadertabs">
-				<div id="generalModSettingsTab" class="headertab active" onclick="showGeneralModSettings()">
-					<p>General</p>
+		<div id="biaPluginSettings">
+			<div id="biaPluginTabs">
+				<div id="biaPluginTabTickets" class="headertab active" onclick="biaPluginsPage('tickets')">
+					<p>Ticket Values</p>
 				</div>
-				<!-- <div id="otherModSettingsTab" class="headertab" onclick="showOtherModSettings()"><p>Other Mods</p></div> -->
+				<div id="biaPluginTabBroadcast" class="headertab" onclick="biaPluginsPage('broadcast')">
+					<p>Broadcast</p>
+				</div>
 			</div>
+			<div id="biaTicketSettings">
+				<div class="biaTicketHead">
+					<div class="biaTicketWarn">While this is ON, these values are written to vars.gameModeCounter on every map load and override Startup.txt. Switching it OFF gives the server back the value it had before.</div>
+				</div>
+				<div class="biaTicketRow biaTicketMasterRow">
+					<div class="biaTicketName">
+						<p>Ticket control</p>
+					</div>
+					<div class="biaTicketRight">
+						<div class="biaTicketVal">
+							<div class="biaCheck" id="biaTicketsEnabled" onclick="biaToggleTicketsEnabled(this)">
+								<div class="biaCheckTrack">
+									<div class="biaCheckKnob"></div>
+								</div>
+								<div class="biaCheckLabel" id="biaTicketState">Off</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="biaTicketInfo">
+					<div class="biaTicketNote" id="biaTicketNote">Changes apply from the next round.</div>
+					<div id="biaTicketStatus"></div>
+				</div>
+				<div id="biaTicketRows"></div>
+				<div class="biaTicketButtons">
+					<div class="mapRotationButtons" onclick="biaTicketBack()">
+						<p>Back</p>
+					</div>
+					<div class="mapRotationButtons" onclick="biaTicketsReset()">
+						<p>Reset to defaults</p>
+					</div>
+				</div>
+			</div>
+			<div id="biaBroadcastSettings">
+				<div class="biaSectionTitle">
+					<p>Kill announcements</p>
+				</div>
+				<div id="biaKillSettings">
+				<div class="biaTicketHead">
+					<div class="biaTicketWarn">Announcements are drawn by every player's own UI, in that player's own language - they never appear in the game chat. Kills by bots are not announced, but they still count for a player's death streak.</div>
+				</div>
+				<div class="biaTicketRow biaTicketMasterRow">
+					<div class="biaTicketName">
+						<p>Kill announcements</p>
+					</div>
+					<div class="biaTicketRight">
+						<div class="biaTicketVal">
+							<div class="biaCheck" id="biaKillsEnabled" onclick="biaToggleKillsEnabled(this)">
+								<div class="biaCheckTrack">
+									<div class="biaCheckKnob"></div>
+								</div>
+								<div class="biaCheckLabel" id="biaKillsState">Off</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div id="biaKillRows"></div>
+				<div class="biaTicketButtons">
+					<div class="mapRotationButtons" onclick="biaKillsReset()">
+						<p>Reset to defaults</p>
+					</div>
+				</div>
+			</div>
+				<div class="biaSectionTitle">
+					<p>Big banner</p>
+				</div>
+				<div id="biaBigSettings">
+					<div class="biaTicketHead">
+						<div class="biaTicketWarn">First blood and big streaks are drawn as large centered text instead of the left feed.</div>
+					</div>
+					<div class="biaTicketRow biaTicketMasterRow">
+						<div class="biaTicketName">
+							<p>Big banner</p>
+						</div>
+						<div class="biaTicketRight">
+							<div class="biaTicketVal">
+								<div class="biaCheck checked" id="biaBigEnabled" onclick="biaToggleBigBanner(this)">
+									<div class="biaCheckTrack">
+										<div class="biaCheckKnob"></div>
+									</div>
+									<div class="biaCheckLabel" id="biaBigState">On</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="biaSectionTitle">
+					<p>Welcome</p>
+				</div>
+				<div id="biaWelcomeSettings">
+				<div class="biaTicketHead">
+					<div class="biaTicketWarn">Notices are drawn by every player's own UI in their own language. The rotating announcements replay every N seconds and never enter the game chat.</div>
+				</div>
+				<div class="biaTicketRow biaTicketMasterRow">
+					<div class="biaTicketName">
+						<p>Welcome messages</p>
+					</div>
+					<div class="biaTicketRight">
+						<div class="biaTicketVal">
+							<div class="biaCheck" id="biaWelcomeEnabled" onclick="biaToggleWelcomeEnabled(this)">
+								<div class="biaCheckTrack">
+									<div class="biaCheckKnob"></div>
+								</div>
+								<div class="biaCheckLabel" id="biaWelcomeState">Off</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div id="biaWelcomeRows"></div>
+				<div class="biaTicketButtons">
+					<div class="mapRotationButtons" onclick="biaWelcomeReset()">
+						<p>Reset to defaults</p>
+					</div>
+				</div>
+			</div>
+				<div class="biaSectionTitle">
+					<p>Round summary</p>
+				</div>
+				<div id="biaRoundSettings">
+					<div class="biaTicketHead">
+						<div class="biaTicketWarn">After every round, at the start of the next one, everyone sees the last round's most kills, top score and ACE squad (real players only).</div>
+					</div>
+					<div class="biaTicketRow biaTicketMasterRow">
+						<div class="biaTicketName">
+							<p>Round summary</p>
+						</div>
+						<div class="biaTicketRight">
+							<div class="biaTicketVal">
+								<div class="biaCheck" id="biaRoundEnabled" onclick="biaToggleRoundEnabled(this)">
+									<div class="biaCheckTrack">
+										<div class="biaCheckKnob"></div>
+									</div>
+									<div class="biaCheckLabel" id="biaRoundState">Off</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="biaTicketButtons">
+					<div class="mapRotationButtons" onclick="biaTicketBack()">
+						<p>Back</p>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div id="manageModSettings">
 			<div id="generalModSettings">
 				<div id="generalModSettingsElement">
 					<div class="generalModSettingsElementLeft">
@@ -2260,7 +2440,7 @@
 				</div>
 				<div id="generalModSettingsElement">
 					<div class="generalModSettingsElementLeft">
-						<p>Voteduration</p>
+						<p class="biaTipBtn" data-tip="Kick, ban and surrender votes. Map votes always run 60 seconds.">Voteduration</p>
 					</div>
 					<div class="generalModSettingsElementRight">
 						<p><i class="arrow right" onclick="plusVoteDuration()"></i><span
@@ -2280,7 +2460,7 @@
 				</div>
 				<div id="generalModSettingsElement">
 					<div class="generalModSettingsElementLeft">
-						<p>Maximum voting starts per player</p>
+						<p class="biaTipBtn" data-tip="Kick, ban and surrender votes a player may start per round. Map votes have their own cooldown.">Maximum voting starts per player</p>
 					</div>
 					<div class="generalModSettingsElementRight">
 						<p><i class="arrow right" onclick="plusMaxVotingStartsPerPlayer()"></i><span
@@ -2290,7 +2470,7 @@
 				</div>
 				<div id="generalModSettingsElement">
 					<div class="generalModSettingsElementLeft">
-						<p>Voting participation needed in %</p>
+						<p class="biaTipBtn" data-tip="Kick / ban: share of all real players that must vote. Surrender: share of that team only. Yes must outnumber no. Map votes use the turnout in Select Next Map.">Voting participation needed in %</p>
 					</div>
 					<div class="generalModSettingsElementRight">
 						<p><i class="arrow right" onclick="plusVotingParticipation()"></i><span

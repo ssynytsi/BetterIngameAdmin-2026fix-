@@ -261,6 +261,12 @@ function GeneralSettings:PresetHardcoreNoMap()
 end
 
 function GeneralSettings:PresetCustom(p_Args)
+	-- RCON arguments must be strings: a JSON number (old timescale value) made
+	-- vu.TimeScale silently fail. Coerce everything once here.
+	for l_Index, l_Value in pairs(p_Args) do
+		p_Args[l_Index] = tostring(l_Value)
+	end
+
 	RCON:SendCommand('vars.friendlyFire', {p_Args[2]})
 	self.m_ServerConfig[6] = p_Args[2]
 	RCON:SendCommand('vars.idleTimeout', {p_Args[3]})
@@ -349,14 +355,8 @@ function GeneralSettings:OnBroadcastServerInfo()
 		table.insert(s_Args, " ")
 	end
 
-	s_Arg = nil
-	s_Arg = RCON:SendCommand('vars.gamePassword')
-
-	if s_Arg ~= nil and s_Arg[2] ~= nil then
-		table.insert(s_Args, s_Arg[2])
-	else
-		table.insert(s_Args, " ")
-	end
+	-- slot 4 (game password) stays an empty placeholder: this broadcast is PUBLIC
+	table.insert(s_Args, " ")
 
 	s_Arg = nil
 	s_Arg = RCON:SendCommand('vars.autoBalance')
