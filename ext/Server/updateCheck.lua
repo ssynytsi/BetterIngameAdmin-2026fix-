@@ -3,7 +3,7 @@
 
 
 -- Add current mod version
-local s_LocalModVersion = "0.4.2" -- keep in step with mod.json
+local s_LocalModVersion = "0.4.3" -- keep in step with mod.json
 
 -- Project URL
 local s_ProjectURL = "https://community.veniceunleashed.net/t/betteringameadmin-alpha/658"

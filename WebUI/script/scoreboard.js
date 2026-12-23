@@ -610,7 +610,7 @@ function biaRenderRotStats() {
     '<div class="biaRotPage">' + (biaRotPage + 1) + " / " + s_Pages + '</div>' +
     '<div class="biaRotScrollBtn biaTipBtn" data-tip="' + biaT("Next page") + '" onclick="biaRotPageBy(1)"><div class="biaRotArrowDown"></div></div>' +
     (biaIsAnyAdmin()
-      ? '<div class="biaListBtn biaTipBtn" data-tip="Start the rotation totals over (admin)" onclick="biaResetRotStats()">' + biaT("Reset totals") + "</div>"
+      ? '<div class="biaListBtn biaTipBtn" data-tip="Start the rotation totals over" onclick="biaResetRotStats()">' + biaT("Reset totals") + "</div>"
       : "");
   cols.innerHTML =
     '<div class="biaRc biaRcPos">#</div><div class="biaRc biaRcName">' + biaT("Name") + "</div>" +

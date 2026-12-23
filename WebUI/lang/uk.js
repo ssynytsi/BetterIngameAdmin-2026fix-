@@ -129,6 +129,8 @@ window.BIA_LANG_DATA_UK = {
   "PING": "ПІНГ",
   "OK": "ОК",
   "Ping:": "Пінг:",
+  "Instavote passed": "«Одразу» пройшло",
+  "Instavote failed": "«Одразу» не пройшло",
   "Vote passed": "Голосування пройшло",
   "Vote failed": "Голосування провалено",
   "Vote cancelled": "Голосування скасовано",
@@ -141,8 +143,8 @@ window.BIA_LANG_DATA_UK = {
   "End round": "Кінець раунду",
   "Next + restart": "Наст.+рестарт",
   "How Insta and Next Round change the map": "Як «Одразу» і «Наст. раунд» змінюють карту",
-  "mapList.endRound: real end of round with the timings below": "mapList.endRound: справжній кінець раунду з таймінгами нижче",
-  "mapList.runNextRound, then mapList.restartRound once the new map has loaded: no end-of-round screen, scores reset by the restart": "mapList.runNextRound, потім mapList.restartRound після завантаження карти: без екрана кінця раунду, рестарт скидає рахунок",
+  "Ends the round, with the end-of-round timings below": "Завершує раунд, з таймінгами кінця раунду нижче",
+  "Loads the map at once, no end-of-round screen; scores reset": "Одразу вантажить карту, без екрана кінця раунду; рахунок скидається",
   "Chat messages": "Повідомлення чату",
   "Map rotation & votes": "Ротація та голосування",
   "Server & mod settings": "Налаштування сервера й мода",
@@ -159,13 +161,13 @@ window.BIA_LANG_DATA_UK = {
   "End-of-round scoreboard time": "Час табло кінця раунду",
   "End-of-round timing used by Insta and Next Round (End round mode)": "Таймінг кінця раунду для «Одразу» і «Наст. раунд» (режим «Кінець раунду»)",
   "Regular vote and normal round ends": "Звичайне голосування та звичайний кінець раунду",
-  "Total end-of-round time (= the Regular row: menu + message + scoreboard). +/- changes the Regular menu time.": "Загальний час кінця раунду (= рядок «Звичайна»: меню + повідомлення + табло). +/- змінює час меню.",
+  "Regular row total (menu + msg + board); +/- changes its Menu time": "Сума рядка «Звичайне» (меню + повід. + табло); +/- змінює його «Меню»",
   "Rotation": "Ротація",
   "This map only / totals across the whole map rotation": "Лише ця карта / підсумок за всю ротацію",
   "Maps": "Карти",
   "Name": "Ім'я",
   "Reset totals": "Скинути підсумки",
-  "Start the rotation totals over (admin)": "Почати підсумки ротації заново (адмін)",
+  "Start the rotation totals over": "Почати підсумки ротації заново",
   "No stats yet.": "Статистики поки немає.",
   "Scroll up": "Прокрутити вгору",
   "Scroll down": "Прокрутити вниз",
@@ -275,11 +277,11 @@ window.BIA_LANG_JS_UK = {
   "Fit": "Вписати",
   "Back to 1.10x": "Повернути 1.10x",
   "Scale the menu to fit this screen": "Підігнати меню під екран",
-  "Move vote popup left (hold to keep moving)": "Вікно голосування лівіше (утримуйте)",
-  "Move vote popup right": "Вікно голосування правіше",
-  "Move vote popup up": "Вікно голосування вище",
-  "Move vote popup down": "Вікно голосування нижче",
-  "Show a dummy vote popup for 5s so you can place it": "Показати пробне вікно голосування на 5 с",
+  "Move vote popup left (hold to repeat)": "Зсунути вікно голосування ліворуч (утримуйте для повтору)",
+  "Move vote popup right (hold to repeat)": "Зсунути вікно голосування праворуч (утримуйте для повтору)",
+  "Move vote popup up (hold to repeat)": "Зсунути вікно голосування вгору (утримуйте для повтору)",
+  "Move vote popup down (hold to repeat)": "Зсунути вікно голосування вниз (утримуйте для повтору)",
+  "Show a test vote popup for 5 s to place it": "Показати тестове вікно голосування на 5 с, щоб його розмістити",
   "Test": "Тест",
   "Language": "Мова",
   "Vote popup position": "Позиція вікна голосування",
@@ -295,9 +297,8 @@ window.BIA_LANG_JS_UK = {
   "No maps queued. Use Vote to pick the next map.": "Черга порожня. Оберіть наступну карту голосуванням.",
   "Move up (double-click: top)": "Вгору (подвійний клік: на початок)",
   "Move down (double-click: bottom)": "Вниз (подвійний клік: у кінець)",
-  "Start a public vote for this map": "Почати голосування за цю карту",
-  "Start a public vote for this map as next": "Голосування: ця карта наступною",
-  "Instavote: load this map right now": "Миттєво: завантажити цю карту зараз",
+  "Start a public vote for this map to load next": "Почати загальне голосування, щоб ця карта була наступною",
+  "Start a public vote for this map to load right away": "Почати загальне голосування, щоб завантажити цю карту одразу",
   "Insta": "Одразу",
   "Vote": "Голос",
   "+All": "+Усі",
@@ -306,8 +307,8 @@ window.BIA_LANG_JS_UK = {
   /* ---- Admin tool row ---- */
   "Message to all players...": "Повідомлення всім гравцям…",
   "Chat message to everyone (Enter also sends)": "Повідомлення в чат усім (Enter теж надсилає)",
-  "Big yell message on everyone's screen (8s)": "Велике повідомлення на екрані в усіх (8 с)",
-  "Huge flashing message across everyone's screen (6s)": "Величезне блимаюче повідомлення на екрані в усіх (6 с)",
+  "Big yell message on everyone's screen (8 s)": "Велике повідомлення на екрані в усіх (8 с)",
+  "Huge flashing message on everyone's screen (6 s)": "Величезне миготливе повідомлення на екрані в усіх (6 с)",
   "Say": "Сказати",
   "Yell": "Крикнути",
   "BIG": "ВЕЛИКО",
@@ -447,6 +448,7 @@ window.BIA_I18N_RX_UK = [
   [/^Active: (.*)$/, "Активно: $1"],
   [/^Votekick player: (.*)$/, "Кік гравця: $1"],
   [/^Voteban player: (.*)$/, "Бан гравця: $1"],
+  [/^Instavote: (.*)$/, "«Одразу»: $1"],
   [/^Next map: (.*)$/, "Наступна карта: $1"],
   [/^Vote passed: (.*)$/, "Голосування пройшло: $1"],
   [/^Vote failed: (.*)$/, "Голосування провалено: $1"],
@@ -680,7 +682,7 @@ window.BIA_WELCOME_MSG_UK = {
   ],
   adminTips: [
     "Порада адміну: у «Ротації карт» клікайте карти, щоб зібрати чергу, і зберігайте її в обране.",
-    "Порада адміну: «Одразу» вантажить карту негайно; «Перезапуск» і «Наст. раунд» - біля заголовка наступної карти.",
+    "Порада адміну: «Одразу» запускає голосування, карта вантажиться, щойно воно пройшло; «Перезапуск» і «Наст. раунд» - біля заголовка наступної карти.",
     "Порада адміну: синя рамка в «Ротації карт» задає, як «Одразу» і «Наст. раунд» змінюють карту, та їхні таймінги.",
     "Порада адміну: «Одразу» для всіх дозволяє гравцям кнопку «Одразу» (перезарядка 120 с).",
     "Порада адміну: «Явка» в «Ротації карт» задає, скільки гравців має проголосувати за карту.",
@@ -722,9 +724,9 @@ Object.assign(window.BIA_LANG_JS_UK, {
 
 /* ---- scoreboard controls + instavote toggle tips ---- */
 Object.assign(window.BIA_LANG_JS_UK, {
-  "On = every player can instavote (120s cooldown); Off = admins only": "Увімк = усі гравці можуть «Одразу» (кулдаун 120 с); Вимк = лише адміни",
-  "Allow every player to instavote (120 s cooldown)": "Дозволити всім гравцям «Одразу» (кулдаун 120 с)",
-  "Only admins can instavote (no cooldown)": "Лише адміністратори можуть «Одразу» (без кулдауну)"
+  "Who can start an instavote": "Хто може починати голосування «Одразу»",
+  "Every player can start instavotes (120 s cooldown)": "Будь-який гравець може почати «Одразу» (перезарядка 120 с)",
+  "Only admins can start instavotes": "Лише адміни можуть почати «Одразу»"
 });
 
 /* ---- v4.0 additions ---- */
@@ -740,8 +742,8 @@ Object.assign(window.BIA_LANG_JS_UK, {
   "Vote turnout": "Явка",
   "Map vote turnout: this share of the real players has to vote (yes + no), and yes has to outnumber no.": "Явка для голосування за карту: така частка реальних гравців має проголосувати (за + проти), і ЗА має бути більше, ніж ПРОТИ.",
   "Rotation now follows maplist.txt": "Ротація йде за maplist.txt",
-  "Kick, ban and surrender votes. Map votes always run 60 seconds.": "Голосування за кік, бан і здачу. Голосування за карту завжди триває 60 секунд.",
-  "Kick, ban and surrender votes a player may start per round. Map votes have their own cooldown.": "Скільки голосувань за кік, бан і здачу гравець може почати за раунд. Голосування за карту має власну паузу.",
+  "Kick, ban and surrender votes. Map votes run 60 s (1 s when alone).": "Голосування за кік, бан і здачу. Голосування за карту триває 60 с (1 с, якщо ви один).",
+  "Kick, ban and surrender votes a player may start per map. Map votes have their own cooldown.": "Скільки голосувань за кік, бан і здачу гравець може почати за карту. У голосувань за карту своя перезарядка.",
   "Kick / ban: share of all real players that must vote. Surrender: share of that team only. Yes must outnumber no. Map votes use the turnout in Select Next Map.": "Кік / бан: частка всіх реальних гравців, яка має проголосувати. Здача: частка лише цієї команди. ЗА має бути більше, ніж ПРОТИ. Для голосування за карту — явка у «Вибір наступної карти»."
 });
 
@@ -752,6 +754,6 @@ Object.assign(window.BIA_LANG_JS_UK, {
   "Delete the entries of this category only": "Видалити записи лише цієї категорії",
   "Record this category in the admin log": "Записувати цю категорію в журнал",
   "Stop recording this category": "Не записувати цю категорію",
-  "Restart the current round (mapList.restartRound)": "Перезапустити поточний раунд (mapList.restartRound)",
+  "Restart the current round": "Перезапустити поточний раунд",
   "Load the next map now (uses the Map change method below)": "Завантажити наступну карту зараз (спосіб зміни карти — нижче)"
 });

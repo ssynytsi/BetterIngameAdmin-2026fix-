@@ -692,9 +692,9 @@ function biaMapChangeRowHtml() {
     '<div class="biaToolRow">' +
     '<div class="biaToolLabel biaEorName biaTipBtn" data-tip="How Insta and Next Round change the map">Map change</div>' +
     '<div id="biaModeEnd" class="biaSeg biaFit' + (biaMapChangeMode === "endround" ? " active" : "") +
-    ' biaTipBtn" data-tip="mapList.endRound: real end of round with the timings below" onclick="biaSetMapChangeMode(\'endround\')">End round</div>' +
+    ' biaTipBtn" data-tip="Ends the round, with the end-of-round timings below" onclick="biaSetMapChangeMode(\'endround\')">End round</div>' +
     '<div id="biaModeRestart" class="biaSeg biaFit' + (biaMapChangeMode === "restart" ? " active" : "") +
-    ' biaTipBtn" data-tip="mapList.runNextRound, then mapList.restartRound once the new map has loaded: no end-of-round screen, scores reset by the restart" onclick="biaSetMapChangeMode(\'restart\')">Next + restart</div>' +
+    ' biaTipBtn" data-tip="Loads the map at once, no end-of-round screen; scores reset" onclick="biaSetMapChangeMode(\'restart\')">Next + restart</div>' +
     "</div>"
   );
 }
@@ -720,17 +720,17 @@ function biaTranslateInstaRow() {
   var lbl = biaById("biaInstaRowLabel");
   if (lbl) {
     lbl.textContent = biaT("Instavote for everyone");
-    lbl.setAttribute("data-tip", biaT("On = every player can instavote (120s cooldown); Off = admins only"));
+    lbl.setAttribute("data-tip", biaT("Who can start an instavote"));
   }
   var on = biaById("biaInstaOpenOn");
   if (on) {
     on.textContent = biaT("On");
-    on.setAttribute("data-tip", biaT("Allow every player to instavote (120 s cooldown)"));
+    on.setAttribute("data-tip", biaT("Every player can start instavotes (120 s cooldown)"));
   }
   var off = biaById("biaInstaOpenOff");
   if (off) {
     off.textContent = biaT("Off");
-    off.setAttribute("data-tip", biaT("Only admins can instavote (no cooldown)"));
+    off.setAttribute("data-tip", biaT("Only admins can start instavotes"));
   }
 }
 
@@ -759,11 +759,11 @@ function biaInstaOpenRowHtml() {
   return (
     '<div class="biaToolRow" id="biaInstaRow">' +
     '<div id="biaInstaRowLabel" class="biaToolLabel biaEorName biaTipBtn" data-tip="' +
-    biaT("On = every player can instavote (120s cooldown); Off = admins only") + '">' + biaT("Instavote for everyone") + "</div>" +
+    biaT("Who can start an instavote") + '">' + biaT("Instavote for everyone") + "</div>" +
     '<div id="biaInstaOpenOn" class="biaSeg biaFit' + (biaInstaOpen ? " active" : "") +
-    ' biaTipBtn" data-tip="' + biaT("Allow every player to instavote (120 s cooldown)") + '" onclick="biaSetInstaOpen(true)">' + biaT("On") + "</div>" +
+    ' biaTipBtn" data-tip="' + biaT("Every player can start instavotes (120 s cooldown)") + '" onclick="biaSetInstaOpen(true)">' + biaT("On") + "</div>" +
     '<div id="biaInstaOpenOff" class="biaSeg biaFit' + (!biaInstaOpen ? " active" : "") +
-    ' biaTipBtn" data-tip="' + biaT("Only admins can instavote (no cooldown)") + '" onclick="biaSetInstaOpen(false)">' + biaT("Off") + "</div>" +
+    ' biaTipBtn" data-tip="' + biaT("Only admins can start instavotes") + '" onclick="biaSetInstaOpen(false)">' + biaT("Off") + "</div>" +
     "</div>"
   );
 }

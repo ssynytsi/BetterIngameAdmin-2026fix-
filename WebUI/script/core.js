@@ -223,11 +223,11 @@ function biaEnsureZoomBar() {
       '<div class="biaZoomBtn wide biaTipBtn" data-tip="Back to 1.10x" onclick="biaZoomReset()">Reset</div>' +
       '<div class="biaZoomSep"></div>' +
       '<div class="biaZoomLabel">Vote popup</div>' +
-      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup left (hold to keep moving)" onmousedown="biaHold(event, biaVoteNudge, -1, 0)">&lt;</div>' +
-      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup right" onmousedown="biaHold(event, biaVoteNudge, 1, 0)">&gt;</div>' +
-      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup up" onmousedown="biaHold(event, biaVoteNudge, 0, -1)">^</div>' +
-      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup down" onmousedown="biaHold(event, biaVoteNudge, 0, 1)">v</div>' +
-      '<div class="biaZoomBtn wide biaTipBtn" data-tip="Show a dummy vote popup for 5s so you can place it" onclick="biaVotePreview()">Test</div>' +
+      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup left (hold to repeat)" onmousedown="biaHold(event, biaVoteNudge, -1, 0)">&lt;</div>' +
+      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup right (hold to repeat)" onmousedown="biaHold(event, biaVoteNudge, 1, 0)">&gt;</div>' +
+      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup up (hold to repeat)" onmousedown="biaHold(event, biaVoteNudge, 0, -1)">^</div>' +
+      '<div class="biaZoomBtn biaTipBtn" data-tip="Move vote popup down (hold to repeat)" onmousedown="biaHold(event, biaVoteNudge, 0, 1)">v</div>' +
+      '<div class="biaZoomBtn wide biaTipBtn" data-tip="Show a test vote popup for 5 s to place it" onclick="biaVotePreview()">Test</div>' +
       '<div id="biaResVal"></div>' +
       '<div class="biaZoomSep"></div>' +
       '<div id="biaLangWrap">' + biaLangPickerHtml() + "</div>";

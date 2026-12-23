@@ -367,7 +367,7 @@ function biaRenderQueue() {
           ? '<div class="mapQueueBtn biaTipBtn biaKeepFont biaFit biaNoI18n" data-tip="Move up (double-click: top)" onclick="biaMoveInQueueClick(' + i + ', -1)">&#8593;</div>' +
             '<div class="mapQueueBtn biaTipBtn biaKeepFont biaFit biaNoI18n" data-tip="Move down (double-click: bottom)" onclick="biaMoveInQueueClick(' + i + ', 1)">&#8595;</div>' +
             '<div class="mapQueueBtn biaKeepFont" onclick="biaRemoveFromQueue(' + i + ')">X</div>'
-          : '<div class="mapQueueBtn biaTipBtn biaFit biaNoI18n" data-tip="Start a public vote for this map" onclick="biaStartMapVote(' + i + ')">Vote</div>') +
+          : '<div class="mapQueueBtn biaTipBtn biaFit biaNoI18n" data-tip="Start a public vote for this map to load next" onclick="biaStartMapVote(' + i + ')">Vote</div>') +
         "</div>";
     }
     list.innerHTML = html;
@@ -551,6 +551,10 @@ function biaInstaVoteFromList(k) {
         showPopupResponse(["Error.", "Sorry, you are no admin or at least don't have the required abilities to do this action."]);
         return;
     }
+    if (biaMapVoteActive || isVoteInProgress) {
+        showPopupResponse(["Vote in progress.", "Finish the current vote before starting another."]);
+        return;
+    }
     if (biaIsMapAdmin()) biaFlushQueueSave();
     WebUI.Call("DispatchEvent", "WebUI:BiaInstaMap", JSON.stringify({ index: k }));
 }
@@ -656,8 +660,10 @@ function startMapVote(args) {
   showHideVotings = true;
   var label = biaVoteLabel(args);
   biaById("votepopup").classList.add("shown");
+  // Insta button: same vote, the map loads as soon as it passes  cc:instavote
   biaById("votetitleleft").innerHTML =
-    '<p class="biaMarquee"><span class="biaMarqueeInner">Next map: ' +
+    '<p class="biaMarquee"><span class="biaMarqueeInner">' +
+    (args.insta ? "Instavote: " : "Next map: ") +
     biaEsc(label) +
     "</span></p>";
   biaById("votetitleleft").style.width = "80%";
@@ -738,7 +744,15 @@ function endMapVote(args) {
   biaUpdateVoteBar();
   biaEnforceTabs();
   // show the result for a few seconds (an instant pass would only flash)
-  var verdict = args.cancelled ? "Vote cancelled" : args.success ? "Vote passed" : "Vote failed";
+  var verdict = args.cancelled
+    ? "Vote cancelled"
+    : args.insta
+      ? args.success
+        ? "Instavote passed"
+        : "Instavote failed"
+      : args.success
+        ? "Vote passed"
+        : "Vote failed";
   if (popup && left && popup.classList.contains("shown")) {
     var what = args.map || args.name ? biaVoteLabel(args) : "";
     left.innerHTML = "<p>" + biaEsc(biaT(verdict) + (what ? ": " + what : "")) + "</p>";
@@ -1075,7 +1089,7 @@ function biaBuildMapLists(list, currentMapIndex, nextMapIndex) {
     var cur = parseInt(currentMapIndex, 10);
     var nxt = parseInt(nextMapIndex, 10);
     var admin = biaIsMapAdmin();
-    var canInsta = admin || biaInstaOpen === true; // instavote_open=1: regular players can also insta-load
+    var canInsta = admin || biaInstaOpen === true; // instavote_open=1: regular players can also start instavotes
     var rot = [];
     var info = [];
     var modeOrder = [];
@@ -1114,8 +1128,8 @@ function biaBuildMapLists(list, currentMapIndex, nextMapIndex) {
             '<div class="mapRotationFieldElementGameMode" id="mapRotationFieldElement' + k + 'gameMode"><span>' + biaEsc(mode) + '</span>' +
             biaMarkers(isCur, isNext, "2") + '</div>' +
             '<div class="mapRotVoteBtns">' +
-            '<div class="mapQueueBtn biaTipBtn mapVoteBtn" data-tip="Start a public vote for this map as next" onclick="event.stopPropagation();biaStartMapVoteFromList(' + k + ')">Vote</div>' +
-            (canInsta ? '<div class="mapQueueBtn biaTipBtn mapInstaVoteBtn" data-tip="Instavote: load this map right now" onclick="event.stopPropagation();biaInstaVoteFromList(' + k + ')">Insta</div>' : '') +
+            '<div class="mapQueueBtn biaTipBtn mapVoteBtn" data-tip="Start a public vote for this map to load next" onclick="event.stopPropagation();biaStartMapVoteFromList(' + k + ')">Vote</div>' +
+            (canInsta ? '<div class="mapQueueBtn biaTipBtn mapInstaVoteBtn" data-tip="Start a public vote for this map to load right away" onclick="event.stopPropagation();biaInstaVoteFromList(' + k + ')">Insta</div>' : '') +
             '</div></div>'
         );
         info.push(
@@ -1294,8 +1308,8 @@ function biaEnsureAdminTools() {
     '<div class="biaToolRow">' +
     '<input id="biaSayInput" type="text" maxlength="120" placeholder="Message to all players..." data-bia-enter="biaSaySend" />' +
     '<div class="mapQueueBtn wide biaTipBtn" data-tip="Chat message to everyone (Enter also sends)" onclick="biaSaySend()">Say</div>' +
-    '<div class="mapQueueBtn wide biaTipBtn" data-tip="Big yell message on everyone\'s screen (8s)" onclick="biaSaySend(true)">Yell</div>' +
-    '<div class="mapQueueBtn wide biaTipBtn" data-tip="Huge flashing message across everyone\'s screen (6s)" onclick="biaSaySend(\'big\')">BIG</div>' +
+    '<div class="mapQueueBtn wide biaTipBtn" data-tip="Big yell message on everyone\'s screen (8 s)" onclick="biaSaySend(true)">Yell</div>' +
+    '<div class="mapQueueBtn wide biaTipBtn" data-tip="Huge flashing message on everyone\'s screen (6 s)" onclick="biaSaySend(\'big\')">BIG</div>' +
   
     "</div>" +
     '<div class="biaToolRow">' +
@@ -1304,7 +1318,7 @@ function biaEnsureAdminTools() {
     '<div id="biaCancelVoteBtn" class="mapQueueBtn wide biaTipBtn" data-tip="Cancel the running map vote" onclick="biaCancelMapVote()">Cancel vote</div>' +
     "</div>" +
     '<div class="biaToolRow" id="biaRoundEndRow">' +
-    '<div class="biaToolLabel biaTipBtn" data-tip="Total end-of-round time (= the Regular row: menu + message + scoreboard). +/- changes the Regular menu time.">Round end wait</div>' +
+    '<div class="biaToolLabel biaTipBtn" data-tip="Regular row total (menu + msg + board); +/- changes its Menu time">Round end wait</div>' +
     '<div class="mapQueueBtn biaTipBtn biaFit biaNoI18n" data-tip="Shorter" onmousedown="biaHold(event, biaRoundEndStep, -1)">-</div>' +
     '<div id="biaRoundEndVal">' + (typeof biaEorTotal === "function" ? biaEorTotal("regular") + "s" : "Off") + '</div>' +
     '<div class="mapQueueBtn biaTipBtn biaFit biaNoI18n" data-tip="Longer" onmousedown="biaHold(event, biaRoundEndStep, 1)">+</div>' +

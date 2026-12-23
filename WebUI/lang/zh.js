@@ -129,6 +129,8 @@ window.BIA_LANG_DATA_ZH = {
   "PING": "延迟",
   "OK": "确定",
   "Ping:": "延迟：",
+  "Instavote passed": "立即投票通过",
+  "Instavote failed": "立即投票未通过",
   "Vote passed": "投票通过",
   "Vote failed": "投票未通过",
   "Vote cancelled": "投票已取消",
@@ -141,8 +143,8 @@ window.BIA_LANG_DATA_ZH = {
   "End round": "结束回合",
   "Next + restart": "下一张 + 重开",
   "How Insta and Next Round change the map": "“立即”和“下一回合”如何换图",
-  "mapList.endRound: real end of round with the timings below": "mapList.endRound：正常回合结束，使用下方时间",
-  "mapList.runNextRound, then mapList.restartRound once the new map has loaded: no end-of-round screen, scores reset by the restart": "mapList.runNextRound，新地图载入后再执行 mapList.restartRound：无回合结束画面，重开会重置分数",
+  "Ends the round, with the end-of-round timings below": "结束回合，使用下方的回合结束时间",
+  "Loads the map at once, no end-of-round screen; scores reset": "立即载入地图，不显示回合结束画面；分数重置",
   "Chat messages": "聊天消息",
   "Map rotation & votes": "地图轮换与投票",
   "Server & mod settings": "服务器与模组设置",
@@ -159,13 +161,13 @@ window.BIA_LANG_DATA_ZH = {
   "End-of-round scoreboard time": "回合结束计分板时间",
   "End-of-round timing used by Insta and Next Round (End round mode)": "“立即”和“下一回合”使用的回合结束时间（结束回合模式）",
   "Regular vote and normal round ends": "常规投票和正常回合结束",
-  "Total end-of-round time (= the Regular row: menu + message + scoreboard). +/- changes the Regular menu time.": "回合结束总时间（=常规行：菜单+消息+计分板）。+/- 调整常规菜单时间",
+  "Regular row total (menu + msg + board); +/- changes its Menu time": "常规行的总时间（菜单+消息+计分板）；+/- 调整其菜单时间",
   "Rotation": "轮换总战绩",
   "This map only / totals across the whole map rotation": "仅本地图 / 整个地图轮换累计",
   "Maps": "地图数",
   "Name": "名称",
   "Reset totals": "重置总计",
-  "Start the rotation totals over (admin)": "重新开始统计轮换总战绩（管理员）",
+  "Start the rotation totals over": "重新开始轮换总计",
   "No stats yet.": "暂无统计数据",
   "Scroll up": "向上翻",
   "Scroll down": "向下翻",
@@ -275,11 +277,11 @@ window.BIA_LANG_JS_ZH = {
   "Fit": "适配",
   "Back to 1.10x": "恢复为 1.10x",
   "Scale the menu to fit this screen": "缩放菜单以适配屏幕",
-  "Move vote popup left (hold to keep moving)": "投票弹窗左移（按住持续移动）",
-  "Move vote popup right": "投票弹窗右移",
-  "Move vote popup up": "投票弹窗上移",
-  "Move vote popup down": "投票弹窗下移",
-  "Show a dummy vote popup for 5s so you can place it": "显示 5 秒示例投票弹窗，方便调整位置",
+  "Move vote popup left (hold to repeat)": "投票弹窗左移（按住连续移动）",
+  "Move vote popup right (hold to repeat)": "投票弹窗右移（按住连续移动）",
+  "Move vote popup up (hold to repeat)": "投票弹窗上移（按住连续移动）",
+  "Move vote popup down (hold to repeat)": "投票弹窗下移（按住连续移动）",
+  "Show a test vote popup for 5 s to place it": "显示测试投票弹窗 5 秒，方便摆放位置",
   "Test": "测试",
   "Language": "语言",
   "Vote popup position": "投票弹窗位置",
@@ -295,9 +297,8 @@ window.BIA_LANG_JS_ZH = {
   "No maps queued. Use Vote to pick the next map.": "队列为空，请使用投票选择下一张地图",
   "Move up (double-click: top)": "上移（双击：移到顶部）",
   "Move down (double-click: bottom)": "下移（双击：移到底部）",
-  "Start a public vote for this map": "发起此地图的公开投票",
-  "Start a public vote for this map as next": "发起公开投票，将此地图设为下一张",
-  "Instavote: load this map right now": "即时投票：立即载入此地图",
+  "Start a public vote for this map to load next": "发起公开投票，让这张地图成为下一张",
+  "Start a public vote for this map to load right away": "发起公开投票，通过后立即载入这张地图",
   "Insta": "立即",
   "Vote": "投票",
   "+All": "+全部",
@@ -306,8 +307,8 @@ window.BIA_LANG_JS_ZH = {
   /* ---- Admin tool row ---- */
   "Message to all players...": "发给所有玩家的消息…",
   "Chat message to everyone (Enter also sends)": "向所有人发送聊天消息（回车也可发送）",
-  "Big yell message on everyone's screen (8s)": "在所有人屏幕上显示喊话（8秒）",
-  "Huge flashing message across everyone's screen (6s)": "在所有人屏幕上显示巨大的闪烁消息（6秒）",
+  "Big yell message on everyone's screen (8 s)": "在所有人屏幕上显示大字消息（8 秒）",
+  "Huge flashing message on everyone's screen (6 s)": "在所有人屏幕上显示巨大闪烁消息（6 秒）",
   "Say": "发言",
   "Yell": "喊话",
   "BIG": "巨字",
@@ -447,6 +448,7 @@ window.BIA_I18N_RX_ZH = [
   [/^Active: (.*)$/, "运行中：$1"],
   [/^Votekick player: (.*)$/, "投票踢出玩家：$1"],
   [/^Voteban player: (.*)$/, "投票封禁玩家：$1"],
+  [/^Instavote: (.*)$/, "立即投票：$1"],
   [/^Next map: (.*)$/, "下一张地图：$1"],
   [/^Vote passed: (.*)$/, "投票通过：$1"],
   [/^Vote failed: (.*)$/, "投票未通过：$1"],
@@ -680,7 +682,7 @@ window.BIA_WELCOME_MSG_ZH = {
   ],
   adminTips: [
     "管理员提示：在地图轮换中点击地图来建立下一张地图队列，并可保存为收藏",
-    "管理员提示：“立即”会马上载入地图；重新开始和下一回合在下一张地图标题旁",
+    "管理员提示：“立即”会发起投票，通过后马上载入地图；重新开始和下一回合在下一张地图标题旁",
     "管理员提示：地图轮换中的蓝框设置“立即”和“下一回合”的换图方式及其时间",
     "管理员提示：“所有玩家可使用「立即」”允许玩家也使用“立即”（冷却 120 秒）",
     "管理员提示：地图轮换中的投票率决定地图投票需要多少玩家参与",
@@ -722,9 +724,9 @@ Object.assign(window.BIA_LANG_JS_ZH, {
 
 /* ---- scoreboard controls + instavote toggle tips ---- */
 Object.assign(window.BIA_LANG_JS_ZH, {
-  "On = every player can instavote (120s cooldown); Off = admins only": "开 = 所有玩家可用「立即」（120 秒冷却）；关 = 仅管理员",
-  "Allow every player to instavote (120 s cooldown)": "允许所有玩家使用「立即」（120 秒冷却）",
-  "Only admins can instavote (no cooldown)": "仅管理员可使用「立即」（无冷却）"
+  "Who can start an instavote": "谁可以发起立即投票",
+  "Every player can start instavotes (120 s cooldown)": "所有玩家都可发起立即投票（冷却 120 秒）",
+  "Only admins can start instavotes": "只有管理员可以发起立即投票"
 });
 
 /* ---- v4.0 additions ---- */
@@ -740,8 +742,8 @@ Object.assign(window.BIA_LANG_JS_ZH, {
   "Vote turnout": "投票率",
   "Map vote turnout: this share of the real players has to vote (yes + no), and yes has to outnumber no.": "地图投票率：真实玩家中需有此比例参与投票（赞成+反对），且赞成票须多于反对票。",
   "Rotation now follows maplist.txt": "当前轮换按 maplist.txt 进行",
-  "Kick, ban and surrender votes. Map votes always run 60 seconds.": "踢出、封禁和投降投票。地图投票固定持续 60 秒。",
-  "Kick, ban and surrender votes a player may start per round. Map votes have their own cooldown.": "每名玩家每回合可发起的踢出、封禁和投降投票次数。地图投票有单独的冷却。",
+  "Kick, ban and surrender votes. Map votes run 60 s (1 s when alone).": "踢人、封禁和投降投票。地图投票持续 60 秒（只有你一人时为 1 秒）。",
+  "Kick, ban and surrender votes a player may start per map. Map votes have their own cooldown.": "每张地图每位玩家可发起的踢人、封禁和投降投票次数。地图投票有自己的冷却。",
   "Kick / ban: share of all real players that must vote. Surrender: share of that team only. Yes must outnumber no. Map votes use the turnout in Select Next Map.": "踢出/封禁：需参与投票的全部真实玩家比例。投降：仅该队伍的比例。赞成须多于反对。地图投票使用“选择下一张地图”中的投票率。"
 });
 
@@ -752,6 +754,6 @@ Object.assign(window.BIA_LANG_JS_ZH, {
   "Delete the entries of this category only": "仅删除此类别的记录",
   "Record this category in the admin log": "在管理日志中记录此类别",
   "Stop recording this category": "停止记录此类别",
-  "Restart the current round (mapList.restartRound)": "重新开始当前回合（mapList.restartRound）",
+  "Restart the current round": "重新开始当前回合",
   "Load the next map now (uses the Map change method below)": "立即载入下一张地图（使用下方的换图方式）"
 });

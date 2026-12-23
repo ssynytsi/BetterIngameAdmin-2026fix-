@@ -129,6 +129,8 @@ window.BIA_LANG_DATA_JA = {
   "PING": "ピング",
   "OK": "OK",
   "Ping:": "ピング:",
+  "Instavote passed": "即時投票 可決",
+  "Instavote failed": "即時投票 否決",
   "Vote passed": "投票可決",
   "Vote failed": "投票否決",
   "Vote cancelled": "投票中止",
@@ -141,8 +143,8 @@ window.BIA_LANG_DATA_JA = {
   "End round": "ラウンド終了",
   "Next + restart": "次+再開",
   "How Insta and Next Round change the map": "即時と次のラウンドのマップ切替方法",
-  "mapList.endRound: real end of round with the timings below": "mapList.endRound：下のタイミングで通常のラウンド終了",
-  "mapList.runNextRound, then mapList.restartRound once the new map has loaded: no end-of-round screen, scores reset by the restart": "mapList.runNextRound の後、新マップ読込後に mapList.restartRound：終了画面なし、再開でスコアをリセット",
+  "Ends the round, with the end-of-round timings below": "ラウンドを終了（下のラウンド終了タイミングを使用）",
+  "Loads the map at once, no end-of-round screen; scores reset": "すぐにマップを読み込み、ラウンド終了画面なし。スコアはリセット",
   "Chat messages": "チャット",
   "Map rotation & votes": "ローテーションと投票",
   "Server & mod settings": "サーバー・MOD設定",
@@ -159,13 +161,13 @@ window.BIA_LANG_DATA_JA = {
   "End-of-round scoreboard time": "ラウンド終了スコアボードの時間",
   "End-of-round timing used by Insta and Next Round (End round mode)": "即時と次のラウンドのラウンド終了タイミング（ラウンド終了モード）",
   "Regular vote and normal round ends": "通常の投票と通常のラウンド終了",
-  "Total end-of-round time (= the Regular row: menu + message + scoreboard). +/- changes the Regular menu time.": "ラウンド終了の合計時間（＝通常行：メニュー＋メッセージ＋スコア）。+/-で通常のメニュー時間を変更。",
+  "Regular row total (menu + msg + board); +/- changes its Menu time": "通常行の合計（メニュー＋メッセージ＋スコアボード）。+/- でメニュー時間を変更",
   "Rotation": "ローテーション",
   "This map only / totals across the whole map rotation": "このマップのみ／ローテーション全体のトータル",
   "Maps": "マップ",
   "Name": "名前",
   "Reset totals": "合計をリセット",
-  "Start the rotation totals over (admin)": "ローテーション合計をやり直す（管理者）",
+  "Start the rotation totals over": "ローテーション合計をリセット",
   "No stats yet.": "まだ統計はありません。",
   "Scroll up": "上へスクロール",
   "Scroll down": "下へスクロール",
@@ -275,11 +277,11 @@ window.BIA_LANG_JS_JA = {
   "Fit": "合わせる",
   "Back to 1.10x": "1.10xに戻す",
   "Scale the menu to fit this screen": "メニューを画面に合わせる",
-  "Move vote popup left (hold to keep moving)": "投票ポップアップを左へ（長押しで連続）",
-  "Move vote popup right": "投票ポップアップを右へ",
-  "Move vote popup up": "投票ポップアップを上へ",
-  "Move vote popup down": "投票ポップアップを下へ",
-  "Show a dummy vote popup for 5s so you can place it": "位置調整用に投票ポップアップを5秒表示",
+  "Move vote popup left (hold to repeat)": "投票ポップアップを左へ（長押しで連続）",
+  "Move vote popup right (hold to repeat)": "投票ポップアップを右へ（長押しで連続）",
+  "Move vote popup up (hold to repeat)": "投票ポップアップを上へ（長押しで連続）",
+  "Move vote popup down (hold to repeat)": "投票ポップアップを下へ（長押しで連続）",
+  "Show a test vote popup for 5 s to place it": "配置用にテスト投票ポップアップを5秒表示",
   "Test": "テスト",
   "Language": "言語",
   "Vote popup position": "投票ポップアップの位置",
@@ -295,9 +297,8 @@ window.BIA_LANG_JS_JA = {
   "No maps queued. Use Vote to pick the next map.": "キューは空です。投票で次のマップを選んでください。",
   "Move up (double-click: top)": "上へ（ダブルクリックで先頭へ）",
   "Move down (double-click: bottom)": "下へ（ダブルクリックで最後へ）",
-  "Start a public vote for this map": "このマップの投票を開始",
-  "Start a public vote for this map as next": "このマップを次にする投票を開始",
-  "Instavote: load this map right now": "即時投票：このマップを今すぐ読み込む",
+  "Start a public vote for this map to load next": "このマップを次に読み込む投票を開始",
+  "Start a public vote for this map to load right away": "このマップをすぐに読み込む投票を開始",
   "Insta": "即時",
   "Vote": "投票",
   "+All": "+全部",
@@ -306,8 +307,8 @@ window.BIA_LANG_JS_JA = {
   /* ---- Admin tool row ---- */
   "Message to all players...": "全プレイヤーへのメッセージ…",
   "Chat message to everyone (Enter also sends)": "全員へのチャット（Enterでも送信）",
-  "Big yell message on everyone's screen (8s)": "全員の画面にメッセージ（8秒）",
-  "Huge flashing message across everyone's screen (6s)": "全員の画面に巨大な点滅メッセージ（6秒）",
+  "Big yell message on everyone's screen (8 s)": "全員の画面に大きなメッセージ（8秒）",
+  "Huge flashing message on everyone's screen (6 s)": "全員の画面に巨大な点滅メッセージ（6秒）",
   "Say": "発言",
   "Yell": "叫ぶ",
   "BIG": "特大",
@@ -447,6 +448,7 @@ window.BIA_I18N_RX_JA = [
   [/^Active: (.*)$/, "アクティブ：$1"],
   [/^Votekick player: (.*)$/, "投票キック：$1"],
   [/^Voteban player: (.*)$/, "投票BAN：$1"],
+  [/^Instavote: (.*)$/, "即時投票：$1"],
   [/^Next map: (.*)$/, "次のマップ：$1"],
   [/^Vote passed: (.*)$/, "投票可決：$1"],
   [/^Vote failed: (.*)$/, "投票否決：$1"],
@@ -680,7 +682,7 @@ window.BIA_WELCOME_MSG_JA = {
   ],
   adminTips: [
     "管理者ヒント：マップローテーションでマップをクリックしてキューを作り、お気に入りに保存できます",
-    "管理者ヒント：「即時」は今すぐマップを読み込みます。リスタートと次のラウンドは次のマップ見出しの横です",
+    "管理者ヒント：「即時」は投票を開始し、可決されるとすぐにマップを読み込みます。リスタートと次のラウンドは次のマップ見出しの横です",
     "管理者ヒント：マップローテーションの青枠で、即時と次のラウンドのマップ切替方法とタイミングを設定します",
     "管理者ヒント：「全員が「即時」を使用可能」をオンにするとプレイヤーも即時を使えます（クールダウン120秒）",
     "管理者ヒント：マップローテーションの投票率で、マップ投票の成立に必要な人数を設定します",
@@ -722,9 +724,9 @@ Object.assign(window.BIA_LANG_JS_JA, {
 
 /* ---- scoreboard controls + instavote toggle tips ---- */
 Object.assign(window.BIA_LANG_JS_JA, {
-  "On = every player can instavote (120s cooldown); Off = admins only": "オン = 全員が「即時」を使用可能（クールダウン 120 秒）／オフ = 管理者のみ",
-  "Allow every player to instavote (120 s cooldown)": "全プレイヤーに「即時」を許可（クールダウン 120 秒）",
-  "Only admins can instavote (no cooldown)": "管理者のみ「即時」を使用可能（クールダウンなし）"
+  "Who can start an instavote": "誰が即時投票を開始できるか",
+  "Every player can start instavotes (120 s cooldown)": "全員が即時投票を開始可能（クールダウン120秒）",
+  "Only admins can start instavotes": "即時投票を開始できるのは管理者のみ"
 });
 
 /* ---- v4.0 additions ---- */
@@ -740,8 +742,8 @@ Object.assign(window.BIA_LANG_JS_JA, {
   "Vote turnout": "投票率",
   "Map vote turnout: this share of the real players has to vote (yes + no), and yes has to outnumber no.": "マップ投票の投票率：実プレイヤーのこの割合が投票（賛成＋反対）し、賛成が反対を上回る必要があります。",
   "Rotation now follows maplist.txt": "ローテーションは maplist.txt に従います",
-  "Kick, ban and surrender votes. Map votes always run 60 seconds.": "キック・BAN・降伏の投票。マップ投票は常に60秒です。",
-  "Kick, ban and surrender votes a player may start per round. Map votes have their own cooldown.": "1ラウンドにプレイヤーが開始できるキック・BAN・降伏投票の回数。マップ投票には別のクールダウンがあります。",
+  "Kick, ban and surrender votes. Map votes run 60 s (1 s when alone).": "キック・BAN・降伏投票。マップ投票は60秒（1人のときは1秒）。",
+  "Kick, ban and surrender votes a player may start per map. Map votes have their own cooldown.": "1マップあたりにプレイヤーが開始できるキック・BAN・降伏投票の数。マップ投票には別のクールダウンがあります。",
   "Kick / ban: share of all real players that must vote. Surrender: share of that team only. Yes must outnumber no. Map votes use the turnout in Select Next Map.": "キック/BAN：投票が必要な全実プレイヤーの割合。降伏：そのチームのみの割合。賛成が反対を上回る必要があります。マップ投票は「次のマップを選択」の投票率を使います。"
 });
 
@@ -752,6 +754,6 @@ Object.assign(window.BIA_LANG_JS_JA, {
   "Delete the entries of this category only": "このカテゴリの記録だけを削除",
   "Record this category in the admin log": "このカテゴリを管理ログに記録",
   "Stop recording this category": "このカテゴリの記録を停止",
-  "Restart the current round (mapList.restartRound)": "現在のラウンドを再開（mapList.restartRound）",
+  "Restart the current round": "現在のラウンドをリスタート",
   "Load the next map now (uses the Map change method below)": "次のマップを今すぐ読み込む（下のマップ変更方法を使用）"
 });

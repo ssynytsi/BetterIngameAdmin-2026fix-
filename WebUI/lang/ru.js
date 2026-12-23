@@ -129,6 +129,8 @@ window.BIA_LANG_DATA_RU = {
   "PING": "ПИНГ",
   "OK": "ОК",
   "Ping:": "Пинг:",
+  "Instavote passed": "«Сразу» прошло",
+  "Instavote failed": "«Сразу» не прошло",
   "Vote passed": "Голосование прошло",
   "Vote failed": "Голосование провалено",
   "Vote cancelled": "Голосование отменено",
@@ -141,8 +143,8 @@ window.BIA_LANG_DATA_RU = {
   "End round": "Конец раунда",
   "Next + restart": "След.+рестарт",
   "How Insta and Next Round change the map": "Как «Сразу» и «След. раунд» меняют карту",
-  "mapList.endRound: real end of round with the timings below": "mapList.endRound: настоящий конец раунда с таймингами ниже",
-  "mapList.runNextRound, then mapList.restartRound once the new map has loaded: no end-of-round screen, scores reset by the restart": "mapList.runNextRound, затем mapList.restartRound после загрузки карты: без экрана конца раунда, рестарт сбрасывает счёт",
+  "Ends the round, with the end-of-round timings below": "Завершает раунд, с таймингами конца раунда ниже",
+  "Loads the map at once, no end-of-round screen; scores reset": "Сразу грузит карту, без экрана конца раунда; счёт сбрасывается",
   "Chat messages": "Сообщения чата",
   "Map rotation & votes": "Ротация и голосования",
   "Server & mod settings": "Настройки сервера и мода",
@@ -159,13 +161,13 @@ window.BIA_LANG_DATA_RU = {
   "End-of-round scoreboard time": "Время табло конца раунда",
   "End-of-round timing used by Insta and Next Round (End round mode)": "Тайминг конца раунда для «Сразу» и «След. раунд» (режим «Конец раунда»)",
   "Regular vote and normal round ends": "Обычное голосование и обычный конец раунда",
-  "Total end-of-round time (= the Regular row: menu + message + scoreboard). +/- changes the Regular menu time.": "Общее время конца раунда (= строка «Обычная»: меню + сообщение + табло). +/- меняет время меню.",
+  "Regular row total (menu + msg + board); +/- changes its Menu time": "Сумма строки «Обычная» (меню + сообщ. + табло); +/- меняет её «Меню»",
   "Rotation": "Ротация",
   "This map only / totals across the whole map rotation": "Только эта карта / итог за всю ротацию",
   "Maps": "Карты",
   "Name": "Имя",
   "Reset totals": "Сброс итогов",
-  "Start the rotation totals over (admin)": "Начать итоги ротации заново (админ)",
+  "Start the rotation totals over": "Начать итоги ротации заново",
   "No stats yet.": "Статистики пока нет.",
   "Scroll up": "Прокрутить вверх",
   "Scroll down": "Прокрутить вниз",
@@ -275,11 +277,11 @@ window.BIA_LANG_JS_RU = {
   "Fit": "Вписать",
   "Back to 1.10x": "Вернуть 1.10x",
   "Scale the menu to fit this screen": "Подогнать меню под экран",
-  "Move vote popup left (hold to keep moving)": "Окно голосования левее (удерживайте)",
-  "Move vote popup right": "Окно голосования правее",
-  "Move vote popup up": "Окно голосования выше",
-  "Move vote popup down": "Окно голосования ниже",
-  "Show a dummy vote popup for 5s so you can place it": "Показать пробное окно голосования на 5 с",
+  "Move vote popup left (hold to repeat)": "Сдвинуть окно голосования влево (удерживайте для повтора)",
+  "Move vote popup right (hold to repeat)": "Сдвинуть окно голосования вправо (удерживайте для повтора)",
+  "Move vote popup up (hold to repeat)": "Сдвинуть окно голосования вверх (удерживайте для повтора)",
+  "Move vote popup down (hold to repeat)": "Сдвинуть окно голосования вниз (удерживайте для повтора)",
+  "Show a test vote popup for 5 s to place it": "Показать тестовое окно голосования на 5 с, чтобы его разместить",
   "Test": "Тест",
   "Language": "Язык",
   "Vote popup position": "Позиция окна голосования",
@@ -295,9 +297,8 @@ window.BIA_LANG_JS_RU = {
   "No maps queued. Use Vote to pick the next map.": "Очередь пуста. Выберите следующую карту голосованием.",
   "Move up (double-click: top)": "Вверх (двойной клик: в начало)",
   "Move down (double-click: bottom)": "Вниз (двойной клик: в конец)",
-  "Start a public vote for this map": "Начать голосование за эту карту",
-  "Start a public vote for this map as next": "Голосование: эта карта следующей",
-  "Instavote: load this map right now": "Мгновенно: загрузить эту карту сейчас",
+  "Start a public vote for this map to load next": "Начать общее голосование, чтобы эта карта была следующей",
+  "Start a public vote for this map to load right away": "Начать общее голосование, чтобы загрузить эту карту сразу",
   "Insta": "Сразу",
   "Vote": "Голос",
   "+All": "+Все",
@@ -306,8 +307,8 @@ window.BIA_LANG_JS_RU = {
   /* ---- Admin tool row ---- */
   "Message to all players...": "Сообщение всем игрокам…",
   "Chat message to everyone (Enter also sends)": "Сообщение в чат всем (Enter тоже отправляет)",
-  "Big yell message on everyone's screen (8s)": "Крупное сообщение на экране у всех (8 с)",
-  "Huge flashing message across everyone's screen (6s)": "Огромное мигающее сообщение на экране у всех (6 с)",
+  "Big yell message on everyone's screen (8 s)": "Крупное сообщение на экране у всех (8 с)",
+  "Huge flashing message on everyone's screen (6 s)": "Огромное мигающее сообщение на экране у всех (6 с)",
   "Say": "Сказать",
   "Yell": "Крикнуть",
   "BIG": "КРУПНО",
@@ -447,6 +448,7 @@ window.BIA_I18N_RX_RU = [
   [/^Active: (.*)$/, "Активно: $1"],
   [/^Votekick player: (.*)$/, "Кик игрока: $1"],
   [/^Voteban player: (.*)$/, "Бан игрока: $1"],
+  [/^Instavote: (.*)$/, "«Сразу»: $1"],
   [/^Next map: (.*)$/, "Следующая карта: $1"],
   [/^Vote passed: (.*)$/, "Голосование прошло: $1"],
   [/^Vote failed: (.*)$/, "Голосование провалено: $1"],
@@ -682,7 +684,7 @@ window.BIA_WELCOME_MSG_RU = {
   ],
   adminTips: [
     "Совет админу: в «Ротации карт» кликайте карты, чтобы собрать очередь, и сохраняйте её в избранное.",
-    "Совет админу: «Сразу» грузит карту немедленно; «Перезапуск» и «След. раунд» - рядом с заголовком следующей карты.",
+    "Совет админу: «Сразу» запускает голосование, карта грузится, как только оно прошло; «Перезапуск» и «След. раунд» - рядом с заголовком следующей карты.",
     "Совет админу: синяя рамка в «Ротации карт» задаёт, как «Сразу» и «След. раунд» меняют карту, и их тайминги.",
     "Совет админу: «Сразу» для всех разрешает игрокам кнопку «Сразу» (перезарядка 120 с).",
     "Совет админу: «Явка» в «Ротации карт» задаёт, сколько игроков должно проголосовать за карту.",
@@ -724,9 +726,9 @@ Object.assign(window.BIA_LANG_JS_RU, {
 
 /* ---- scoreboard controls + instavote toggle tips ---- */
 Object.assign(window.BIA_LANG_JS_RU, {
-  "On = every player can instavote (120s cooldown); Off = admins only": "Вкл = все игроки могут «Сразу» (кулдаун 120 с); Выкл = только админы",
-  "Allow every player to instavote (120 s cooldown)": "Разрешить всем игрокам «Сразу» (кулдаун 120 с)",
-  "Only admins can instavote (no cooldown)": "Только администраторы могут «Сразу» (без кулдауна)"
+  "Who can start an instavote": "Кто может начинать голосование «Сразу»",
+  "Every player can start instavotes (120 s cooldown)": "Любой игрок может начать «Сразу» (перезарядка 120 с)",
+  "Only admins can start instavotes": "Только админы могут начать «Сразу»"
 });
 
 /* ---- v4.0 additions ---- */
@@ -742,8 +744,8 @@ Object.assign(window.BIA_LANG_JS_RU, {
   "Vote turnout": "Явка",
   "Map vote turnout: this share of the real players has to vote (yes + no), and yes has to outnumber no.": "Явка для голосования за карту: такая доля реальных игроков должна проголосовать (за + против), и ЗА должно быть больше, чем ПРОТИВ.",
   "Rotation now follows maplist.txt": "Ротация идёт по maplist.txt",
-  "Kick, ban and surrender votes. Map votes always run 60 seconds.": "Голосования за кик, бан и сдачу. Голосование за карту всегда длится 60 секунд.",
-  "Kick, ban and surrender votes a player may start per round. Map votes have their own cooldown.": "Сколько голосований за кик, бан и сдачу игрок может начать за раунд. У голосования за карту своя пауза.",
+  "Kick, ban and surrender votes. Map votes run 60 s (1 s when alone).": "Голосования за кик, бан и сдачу. Голосование за карту идёт 60 с (1 с, если вы один).",
+  "Kick, ban and surrender votes a player may start per map. Map votes have their own cooldown.": "Сколько голосований за кик, бан и сдачу игрок может начать за карту. У голосований за карту своя перезарядка.",
   "Kick / ban: share of all real players that must vote. Surrender: share of that team only. Yes must outnumber no. Map votes use the turnout in Select Next Map.": "Кик / бан: доля всех реальных игроков, которая должна проголосовать. Сдача: доля только этой команды. ЗА должно быть больше, чем ПРОТИВ. Для голосования за карту — явка в «Выбор следующей карты»."
 });
 
@@ -754,6 +756,6 @@ Object.assign(window.BIA_LANG_JS_RU, {
   "Delete the entries of this category only": "Удалить записи только этой категории",
   "Record this category in the admin log": "Записывать эту категорию в журнал",
   "Stop recording this category": "Не записывать эту категорию",
-  "Restart the current round (mapList.restartRound)": "Перезапустить текущий раунд (mapList.restartRound)",
+  "Restart the current round": "Перезапустить текущий раунд",
   "Load the next map now (uses the Map change method below)": "Загрузить следующую карту сейчас (способ смены карты — ниже)"
 });

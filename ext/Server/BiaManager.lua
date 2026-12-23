@@ -1316,10 +1316,21 @@ function BiaManager:OnAnnounceQueue(p_Player)
 	RCON:SendCommand('admin.say', { s_Msg, 'all' })
 end
 
--- Instavote: set + run in one go on the server (index is 1-based from the WebUI).
--- Open to every player. Non-admins share a cooldown so one player can't
--- chain-skip maps; admins/owner bypass it.
+-- Instavote: a map vote like the Vote button (same window, F8/F9, turnout);
+-- when it passes the map loads right away (LoadInstaMap) instead of becoming
+-- the next map. Players only when "Instavote for everyone" is on, with their
+-- own cooldown; admins/owner always.  cc:instavote
 function BiaManager:OnInstaMap(p_Player, p_Payload)
+	if SharedUtils:GetTime() < (self.m_WarmupUntil or 0) then
+		Popup(p_Player, "Can't vote in pre-round.", 'Wait until the round has started, then try again.')
+		return
+	end
+
+	if self.m_MapVote ~= nil then
+		Popup(p_Player, 'Vote in progress.', 'A map vote is already running.')
+		return
+	end
+
 	-- only the index is taken from the client; the label comes from our list
 	local s_Data = DecodePayload(p_Payload)
 	local s_Index = nil
@@ -1337,11 +1348,6 @@ function BiaManager:OnInstaMap(p_Player, p_Payload)
 		return
 	end
 
-	s_Index = s_Entry.index
-	local s_Label = s_Entry.label
-
-	-- Instavote: whether regular players may use it is a server setting (mod.db instavote_open);
-	-- default is admins only: on public servers people chain-skip maps.
 	local s_IsAdmin = self:IsAllowed(p_Player.name, 'map')
 
 	if not s_IsAdmin and not self:IsInstaOpen() then
@@ -1360,23 +1366,30 @@ function BiaManager:OnInstaMap(p_Player, p_Payload)
 			m_BiaLog:Warn('VERIFY', 'instavote requester=%s admin=0 open=1 result=cooldown wait=%s', p_Player.name, tostring(s_Wait))
 			return
 		end
+
+		self.m_InstaReadyAt = s_Now + INSTA_COOLDOWN
 	end
 
-	local s_Resp = RCON:SendCommand('mapList.setNextMapIndex', { tostring(s_Index - 1) })
+	m_BiaLog:Info('VERIFY', 'instavote requester=%s admin=%s open=%s result=vote map=%s', p_Player.name, s_IsAdmin and '1' or '0', self:IsInstaOpen() and '1' or '0', s_Entry.label)
+	self:StartMapVote(p_Player, s_Entry, true)
+end
+
+-- a passed instavote: set the voted map as next and end the round now
+function BiaManager:LoadInstaMap(p_Vote)
+	local s_Label = p_Vote.label
+	local s_Resp = RCON:SendCommand('mapList.setNextMapIndex', { tostring(p_Vote.index - 1) })
 
 	if s_Resp == nil or s_Resp[1] ~= 'OK' then
-		Popup(p_Player, 'Error.', 'mapList.setNextMapIndex failed: ' .. tostring(s_Resp and s_Resp[1]))
+		AnnounceSay('Instavote passed, but loading ' .. s_Label .. ' failed.')
 		m_BiaLog:Error('INSTA', 'setNextMapIndex failed: %s', tostring(s_Resp and s_Resp[1]))
 		return
 	end
 
-	m_BiaLog:Info('VERIFY', 'instavote requester=%s admin=%s open=%s result=allow map=%s', p_Player.name, s_IsAdmin and '1' or '0', self:IsInstaOpen() and '1' or '0', s_Label)
-	self.m_InstaReadyAt = s_Now + INSTA_COOLDOWN
-	self:ClearMapVote()
-	AnnounceSay(p_Player.name .. ' instavoted: ' .. s_Label .. ' - loading now.')
+	m_BiaLog:Info('VERIFY', 'vote result=pass map=%s insta=1', s_Label)
+	AnnounceSay('Instavote passed: ' .. s_Label .. ' - loading now (' .. p_Vote.yesCount .. 'Y / ' .. p_Vote.noCount .. 'N).')
 	self:EndRoundWith('insta')
-	self:Log(p_Player.name, p_Player.name .. ' insta-loaded ' .. s_Label)
-	m_BiaLog:Info('INSTA', '%s insta-loaded %s', p_Player.name, s_Label)
+	self:OnLog(p_Vote.starter, 'Instavote passed: ' .. s_Label)
+	m_BiaLog:Info('INSTA', '%s insta-loaded %s (%sY/%sN)', tostring(p_Vote.starter), s_Label, p_Vote.yesCount, p_Vote.noCount)
 end
 
 -- Endregion
@@ -1678,6 +1691,16 @@ function BiaManager:OnStartMapVote(p_Player, p_Payload)
 		return
 	end
 
+	self:StartMapVote(p_Player, s_Entry, false)
+
+	if not s_IsAdmin then
+		self.m_MapVoteReadyAt = SharedUtils:GetTime() + MAPVOTE_COOLDOWN
+	end
+end
+
+-- one map vote for both buttons: Vote (passed = next map / queue head) and
+-- Insta (passed = loads right away). Same window, F8/F9, turnout and rules.
+function BiaManager:StartMapVote(p_Player, s_Entry, p_Insta)
 	local s_PlayerCount = self:CountRealPlayers()
 	local s_Seconds = VOTE_SECONDS
 
@@ -1700,7 +1723,8 @@ function BiaManager:OnStartMapVote(p_Player, p_Payload)
 		endsAt = SharedUtils:GetTime() + s_Seconds,
 		-- TURNOUT needed (yes + no), see TryResolveMapVote
 		needed = math.max(1, math.ceil(s_PlayerCount * self:GetVoteShare() / 100)),
-		playerCount = s_PlayerCount
+		playerCount = s_PlayerCount,
+		insta = p_Insta == true
 	}
 
 	NetEvents:Broadcast('MapVoteStart', {
@@ -1711,14 +1735,16 @@ function BiaManager:OnStartMapVote(p_Player, p_Payload)
 		seconds = s_Seconds,
 		yes = 1,
 		no = 0,
-		needed = self.m_MapVote.needed
+		needed = self.m_MapVote.needed,
+		insta = p_Insta == true
 	})
 
-	AnnounceSay(p_Player.name .. ' started a vote for next map: ' .. s_Entry.label .. ' - F8 yes / F9 no')
-	self:Log(p_Player.name, p_Player.name .. ' started a map vote for ' .. s_Entry.label)
-
-	if not s_IsAdmin then
-		self.m_MapVoteReadyAt = SharedUtils:GetTime() + MAPVOTE_COOLDOWN
+	if p_Insta then
+		AnnounceSay(p_Player.name .. ' started an instavote: ' .. s_Entry.label .. ' - loads right away if it passes - F8 yes / F9 no')
+		self:Log(p_Player.name, p_Player.name .. ' started an instavote for ' .. s_Entry.label)
+	else
+		AnnounceSay(p_Player.name .. ' started a vote for next map: ' .. s_Entry.label .. ' - F8 yes / F9 no')
+		self:Log(p_Player.name, p_Player.name .. ' started a map vote for ' .. s_Entry.label)
 	end
 end
 
@@ -1851,7 +1877,12 @@ function BiaManager:TryResolveMapVote(p_ForceExpire)
 	local s_MetQuorum = s_TotalVotes >= s_Vote.needed
 	local s_Success = s_MetQuorum and s_Vote.yesCount > s_Vote.noCount
 	local s_Msg = s_Vote.label
-	if s_Success then
+	if s_Success and s_Vote.insta then
+		NetEvents:Broadcast('MapVoteEnd', { success = true, name = s_Vote.name, mode = s_Vote.mode, map = s_Vote.map, gm = s_Vote.gm, insta = true })
+		self.m_MapVote = nil
+		self:LoadInstaMap(s_Vote)
+		return
+	elseif s_Success then
 		-- the voted map becomes the queue head (next map)
 		local s_Found = nil
 
@@ -1878,11 +1909,11 @@ function BiaManager:TryResolveMapVote(p_ForceExpire)
 		AnnounceYell('Next Map: ' .. s_Msg, 10)
 		self:OnLog(s_Vote.starter, 'Map vote passed: ' .. s_Msg)
 	else
-		m_BiaLog:Warn('VERIFY', 'vote result=fail map=%s', s_Msg)
-		AnnounceSay('Map vote failed for ' .. s_Msg .. ' (' .. s_Vote.yesCount .. 'Y / ' .. s_Vote.noCount .. 'N).')
+		m_BiaLog:Warn('VERIFY', 'vote result=fail map=%s insta=%s', s_Msg, s_Vote.insta and '1' or '0')
+		AnnounceSay((s_Vote.insta and 'Instavote failed for ' or 'Map vote failed for ') .. s_Msg .. ' (' .. s_Vote.yesCount .. 'Y / ' .. s_Vote.noCount .. 'N).')
 		m_BiaLog:Warn('VOTE', 'failed: %s (%sY/%sN)', s_Msg, s_Vote.yesCount, s_Vote.noCount)
 	end
-	NetEvents:Broadcast('MapVoteEnd', { success = s_Success, name = s_Vote.name, mode = s_Vote.mode, map = s_Vote.map, gm = s_Vote.gm })
+	NetEvents:Broadcast('MapVoteEnd', { success = s_Success, name = s_Vote.name, mode = s_Vote.mode, map = s_Vote.map, gm = s_Vote.gm, insta = s_Vote.insta })
 	self.m_MapVote = nil
 end
 function BiaManager:OnEngineUpdate(p_Delta)
